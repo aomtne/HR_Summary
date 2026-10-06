@@ -36,6 +36,25 @@
   #calendarTable tr.contractor-sep { cursor: pointer; user-select: none; }
   #calendarTable td.name-cell.contractor { background: #fdebd0; color: #8a5300; box-shadow: inset 4px 0 0 #d68910; }
   #calendarTable tr.contractor-row td:not(.name-cell):not(.assigned):not(.weekend):not(.holiday) { background: #fffaf2; }
+  /* 臨時支援：青綠色調 */
+  .check-grid label.temp { background: #e3f6f3; color: #0e6655; box-shadow: inset 3px 0 0 #17a589; }
+  .check-grid label.temp:hover { background: #c9eee7; }
+  .check-grid label.temp.checked { background: #a9e2d6; color: #0b5345; }
+  .temp-divider { grid-column: 1 / -1; font-size: 12px; font-weight: bold; color: #0e6655; border-top: 1px dashed #76c7b7; padding: 4px 6px 2px; margin-top: 2px; display: flex; align-items: center; gap: 10px; }
+  .temp-divider .hint { font-weight: normal; color: #888; }
+  .add-person-btn { border: 1px solid currentColor; background: #fff; color: inherit; border-radius: 4px; padding: 1px 10px; font-size: 12px; font-weight: bold; cursor: pointer; font-family: inherit; }
+  .add-person-btn:hover { background: rgba(0,0,0,0.06); }
+  .contractor-divider .add-person-btn { margin-left: 10px; }
+  .edit-pen { margin-left: auto; padding: 0 5px; border-radius: 3px; font-size: 12px; opacity: 0.5; cursor: pointer; }
+  .edit-pen:hover { opacity: 1; background: rgba(0,0,0,0.1); }
+  #calendarTable td.name-cell.temp { background: #d1f2eb; color: #0e6655; box-shadow: inset 4px 0 0 #17a589; }
+  .name-tag { font-size: 11px; font-weight: normal; padding: 0 4px; margin-left: 4px; border-radius: 3px; background: #17a589; color: #fff; vertical-align: middle; line-height: 16px; display: inline-block; }
+  .id-switch { display: flex; gap: 8px; }
+  .id-switch label { flex: 1; border: 2px solid #ddd; border-radius: 6px; padding: 8px; cursor: pointer; text-align: center; font-size: 13px; color: #555; font-weight: normal !important; }
+  .id-switch label small { display: block; font-size: 11px; color: #888; margin-top: 2px; }
+  .id-switch input { display: none; }
+  .id-switch label.on-temp { border-color: #17a589; background: #e3f6f3; color: #0e6655; font-weight: bold !important; }
+  .id-switch label.on-con { border-color: #d68910; background: #fff4e0; color: #8a5300; font-weight: bold !important; }
   #calendarTable tr.contractor-sep td { background: #f8e3c0 !important; color: #8a5300; font-weight: bold; font-size: 16px; text-align: left; padding-left: 8px; }
 
   .btn { padding: 6px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold; }
@@ -325,6 +344,33 @@
   </div>
 </div>
 
+<!-- Person Add/Edit Modal（臨時支援／協力商） -->
+<div class="modal-overlay" id="personModal">
+  <div class="modal">
+    <h3 id="personModalTitle" style="color:#0e6655;">➕ 新增人員</h3>
+    <div class="input-group">
+      <label>姓名</label>
+      <input type="text" id="personNameInput" maxlength="12" placeholder="例：王小明"
+             style="padding:8px;font-size:14px;" onkeydown="if(event.key==='Enter')savePersonModal();">
+    </div>
+    <div class="input-group" style="margin-top:12px;">
+      <label>身分</label>
+      <div class="id-switch">
+        <label id="idTempLbl"><input type="radio" name="personType" value="temp" onchange="refreshIdSwitch()">🤝 臨時支援<small>計入可用人力</small></label>
+        <label id="idConLbl"><input type="radio" name="personType" value="contractor" onchange="refreshIdSwitch()">🏗 協力商<small>不計入可用人力</small></label>
+      </div>
+    </div>
+    <p id="personModalInfo" style="font-size:12px;color:#777;margin-top:10px;display:none;"></p>
+    <p id="personModalErr" style="color:#e74c3c;font-size:12px;margin-top:8px;display:none;font-weight:bold;"></p>
+    <div style="display:flex;gap:8px;margin-top:16px;align-items:center;">
+      <button class="btn btn-danger" id="personDeleteBtn" onclick="deletePersonFromModal()">🗑 刪除人員</button>
+      <span style="flex:1;"></span>
+      <button class="btn btn-success" onclick="savePersonModal()">儲存</button>
+      <button class="btn" style="background:#aaa;color:#fff;" onclick="closePersonModal()">取消</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // ═══ LOGIN SESSION (from Dashboard) ═══
 function getLoggedInUser() {
@@ -514,7 +560,7 @@ function syncAssignmentToSheet(record) {
 function savePersonnelRemote() {
   setBadgeSyncing();
   logSync('上傳人員清單...');
-  return apiPost({ action: 'savePersonnel', activePersonnel: activePersonnel })
+  return apiPost({ action: 'savePersonnel', activePersonnel: activePersonnel, customPersonnel: customPersonnel })
     .then(function(res) {
       if (res && res.success) logSync('人員清單已更新（' + activePersonnel.length + ' 人）');
       else logSync('人員清單上傳失敗：' + ((res && res.error) || '未知錯誤'));
@@ -534,28 +580,77 @@ function pullChanges(silent) {
         if (hasLocalEdit(srv.id)) { skipped++; return; }   // 本機這筆還沒上傳，先不覆蓋
         if (applyServerRecord(srv)) applied++;
       });
+      var rosterChanged = applyCustomPersonnel(res.customPersonnel);
       if (res.activePersonnel && res.activePersonnel.length) {
-        activePersonnel = sanitizeActive(res.activePersonnel);
+        var newActive = sanitizeActive(res.activePersonnel);
+        if (JSON.stringify(newActive) !== JSON.stringify(activePersonnel)) rosterChanged = true;
+        activePersonnel = newActive;
         localStorage.setItem('ndt_activePersonnel', JSON.stringify(activePersonnel));
       }
       setCursor(res.serverTime);
+      if (rosterChanged && !applied && !personModalOpen()) renderAll();
       if (applied) { renderAll(); logSync('已接收他人變更 ' + applied + ' 筆' + (skipped ? '（' + skipped + ' 筆本機待上傳，暫不覆蓋）' : '')); }
     })
     .catch(function(e) { if (!silent) logSync('接收變更錯誤：' + e.message); });
 }
 
 // ============== DATA ==============
-var ALL_PERSONNEL = [
+// 固定人員（課內同仁）
+var BASE_STAFF = [
   "蔡武哲",
   /* 試驗課(1404) */
   "林宏儒","陳柏均","李家緯","黃嵩捷","楊竣宇","呂侑儒","吳宇軒","李晨鍠","邱重豪","蔡瀚承","陳擎","吳祖年","陳思豪",
   /* 研測課(1405) */
-  "林炳宏","林士瑄","黃鴻鈞","吳志成","鍾銘軒","李振誠","陳政瑋","徐振華","張謙凌","張志玄","李昇晉","張瑋岑","朱彥豪","陳廉淞",
-  /* 協力商（不計入可用人力） */
-  "徐梧翔","黃哲龍","劉宜慧","曹諭","張福桐","秦崇議","陳裕嶧"
+  "林炳宏","林士瑄","黃鴻鈞","吳志成","鍾銘軒","李振誠","陳政瑋","徐振華","張謙凌","張志玄","李昇晉","張瑋岑","朱彥豪","陳廉淞"
 ];
-// 協力商名單：另以琥珀色調顯示，不納入「已派出人數／剩餘可用人力」與課別週報
-var CONTRACTORS = ["徐梧翔","黃哲龍","劉宜慧","曹諭","張福桐","秦崇議","陳裕嶧"];
+// 固定協力商（不計入可用人力）
+var BASE_CONTRACTORS = ["徐梧翔","黃哲龍","劉宜慧","曹諭","張福桐","秦崇議","陳裕嶧"];
+
+// ── 自訂人員（臨時支援／協力商），可新增、改名、切換身分 ──
+// 格式：[{ name: '王小明', type: 'temp' | 'contractor' }]
+var ALL_PERSONNEL = [];   // = 固定人員 + 臨時支援 + 固定協力商 + 自訂協力商（由 rebuildRoster 產生）
+var CONTRACTORS = [];     // = 固定協力商 + 自訂協力商；另以琥珀色調顯示，不納入人數統計與課別週報
+function isValidPersonName(n){ return !!n && n.length <= 12 && !/[<>"'`\\|&]/.test(n); }
+function normCustomList(list){
+  var seen = {}, out = [];
+  (Array.isArray(list) ? list : []).forEach(function(p){
+    if (!p) return;
+    var name = String(p.name || '').trim();
+    if (!isValidPersonName(name) || seen[name]) return;
+    if (BASE_STAFF.indexOf(name) !== -1 || BASE_CONTRACTORS.indexOf(name) !== -1) return;
+    seen[name] = 1;
+    out.push({ name: name, type: p.type === 'contractor' ? 'contractor' : 'temp' });
+  });
+  return out;
+}
+var customPersonnel = (function(){
+  try { return normCustomList(JSON.parse(localStorage.getItem('ndt_customPersonnel') || '[]')); } catch(e) { return []; }
+})();
+function findCustom(name){
+  for (var i = 0; i < customPersonnel.length; i++) if (customPersonnel[i].name === name) return customPersonnel[i];
+  return null;
+}
+function customNames(type){
+  return customPersonnel.filter(function(p){ return p.type === type; }).map(function(p){ return p.name; });
+}
+function isTemp(name){ var p = findCustom(name); return !!p && p.type === 'temp'; }
+function rebuildRoster(){
+  CONTRACTORS = BASE_CONTRACTORS.concat(customNames('contractor'));
+  ALL_PERSONNEL = BASE_STAFF.concat(customNames('temp'), CONTRACTORS);
+}
+function saveCustomPersonnel(){ localStorage.setItem('ndt_customPersonnel', JSON.stringify(customPersonnel)); }
+// 套用雲端回傳的自訂人員；回傳是否有變動（雲端未提供此欄位時不動本機）
+function applyCustomPersonnel(list){
+  if (!Array.isArray(list)) return false;
+  var n = normCustomList(list);
+  if (JSON.stringify(n) === JSON.stringify(customPersonnel)) return false;
+  customPersonnel = n;
+  saveCustomPersonnel();
+  rebuildRoster();
+  return true;
+}
+rebuildRoster();
+
 // 更名對照（舊名 → 新名），載入舊資料時自動轉換
 var NAME_RENAMES = { "曹俞": "曹諭" };
 function renameName(n){ return NAME_RENAMES[n] || n; }
@@ -597,12 +692,14 @@ function getPersonSection(name){
   if (SECTION_TEST.indexOf(name) !== -1) return 'test';
   if (SECTION_RESEARCH.indexOf(name) !== -1) return 'research';
   if (isContractor(name)) return 'contractor';
+  if (isTemp(name)) return 'temp';
   return 'other';
 }
 function sectionRank(name){
   var i = SECTION_TEST.indexOf(name);     if (i !== -1) return [0, i];
   i = SECTION_RESEARCH.indexOf(name);     if (i !== -1) return [1, i];
   i = CONTRACTORS.indexOf(name);          if (i !== -1) return [3, i];
+  i = customNames('temp').indexOf(name);  if (i !== -1) return [2, i + 1];
   return [2, 0];
 }
 function reorderPersonnelBySection(){
@@ -914,6 +1011,7 @@ function cloudLoad(silent) {
   fetchJSONRetry(loadUrl, null, 0)
     .then(function(data) {
       if (data.success) {
+        applyCustomPersonnel(data.customPersonnel);   // 先套用自訂人員，避免 sanitizeActive 把臨時人員濾掉
         if (data.activePersonnel && data.activePersonnel.length > 0) {
           activePersonnel = sanitizeActive(data.activePersonnel);
           localStorage.setItem('ndt_activePersonnel', JSON.stringify(activePersonnel));
@@ -960,22 +1058,45 @@ function togglePanel(contentId, btn) {
 }
 
 // ============== PERSONNEL MANAGEMENT ==============
+// 產生一個人員勾選標籤；自訂人員（臨時支援／自訂協力商）附「✎」可改名、切換身分
+function makePersonLabel(name, isActive, withPen) {
+  var con = isContractor(name), tmp = isTemp(name);
+  var lbl = document.createElement('label');
+  lbl.className = (con ? 'contractor ' : '') + (tmp ? 'temp ' : '') + (isActive ? 'checked' : '');
+  lbl.innerHTML = '<input type="checkbox" value="' + name + '" ' + (isActive ? 'checked' : '') +
+    ' onchange="this.parentElement.classList.toggle(\'checked\', this.checked)"> ' + name;
+  if (withPen && findCustom(name)) {
+    var pen = document.createElement('span');
+    pen.className = 'edit-pen'; pen.title = '修改姓名／身分'; pen.textContent = '✎';
+    pen.onclick = function(e){ e.preventDefault(); e.stopPropagation(); openPersonModal(name); };
+    lbl.appendChild(pen);
+  }
+  return lbl;
+}
+
 function renderPersonnelGrid() {
   var grid = document.getElementById('personnelGrid');
   grid.innerHTML = '';
-  var dividerAdded = false;
-  ALL_PERSONNEL.forEach(function(name) {
-    var isActive = activePersonnel.indexOf(name) !== -1;
-    var con = isContractor(name);
-    if (con && !dividerAdded) {
-      var dv = document.createElement('div'); dv.className = 'contractor-divider';
-      dv.innerHTML = '<span class="con-toggle"></span>協力商（' + CONTRACTORS.length + ' 人，不計入可用人力）'; dv.onclick = toggleContractors; grid.appendChild(dv); dividerAdded = true;
-    }
-    var lbl = document.createElement('label');
-    lbl.className = (con ? 'contractor ' : '') + (isActive ? 'checked' : '');
-    lbl.innerHTML = '<input type="checkbox" value="' + name + '" ' + (isActive ? 'checked' : '') + ' onchange="this.parentElement.classList.toggle(\'checked\', this.checked)"> ' + name;
-    grid.appendChild(lbl);
-  });
+  var add = function(name){ grid.appendChild(makePersonLabel(name, activePersonnel.indexOf(name) !== -1, true)); };
+
+  BASE_STAFF.forEach(add);
+
+  // 臨時支援區塊
+  var temps = customNames('temp');
+  var tv = document.createElement('div'); tv.className = 'temp-divider';
+  tv.innerHTML = '<span>🤝 臨時支援（' + temps.length + ' 人，計入可用人力）</span>' +
+    '<button type="button" class="add-person-btn" onclick="openPersonModal(null,\'temp\')">＋ 新增人員</button>' +
+    (temps.length ? '<span class="hint">點姓名旁 ✎ 可改名或改為協力商</span>' : '<span class="hint">目前無臨時支援人員</span>');
+  grid.appendChild(tv);
+  temps.forEach(add);
+
+  // 協力商區塊
+  var dv = document.createElement('div'); dv.className = 'contractor-divider';
+  dv.innerHTML = '<span class="con-toggle"></span>協力商（' + CONTRACTORS.length + ' 人，不計入可用人力）' +
+    '<button type="button" class="add-person-btn" onclick="event.stopPropagation();openPersonModal(null,\'contractor\')">＋ 新增協力商</button>';
+  dv.onclick = toggleContractors;
+  grid.appendChild(dv);
+  CONTRACTORS.forEach(add);
 }
 
 function selectAllPersonnel(val) {
@@ -997,21 +1118,126 @@ function confirmPersonnel() {
   alert('已更新！目前工作人員共 ' + countStaff(activePersonnel) + ' 人' + (_cc ? '（另有協力商 ' + _cc + ' 人）' : ''));
 }
 
+// ============== 臨時支援／協力商：新增・改名・切換身分 ==============
+var editingPerson = null;   // null = 新增；字串 = 正在編輯的姓名
+
+function personModalOpen(){ return document.getElementById('personModal').classList.contains('active'); }
+function countPersonAssignments(name){
+  return assignments.filter(function(a){ return a.person === name; }).length;
+}
+function refreshIdSwitch(){
+  var v = (document.querySelector('input[name="personType"]:checked') || {}).value;
+  document.getElementById('idTempLbl').className = v === 'temp' ? 'on-temp' : '';
+  document.getElementById('idConLbl').className  = v === 'contractor' ? 'on-con' : '';
+}
+function openPersonModal(name, presetType){
+  editingPerson = name || null;
+  var p = name ? findCustom(name) : null;
+  if (name && !p) return;   // 固定人員不可編輯
+  var type = p ? p.type : (presetType || 'temp');
+  document.getElementById('personModalTitle').textContent = p ? '✎ 修改人員：' + name : '➕ 新增人員';
+  document.getElementById('personNameInput').value = p ? p.name : '';
+  document.querySelectorAll('input[name="personType"]').forEach(function(r){ r.checked = (r.value === type); });
+  refreshIdSwitch();
+  document.getElementById('personModalErr').style.display = 'none';
+  document.getElementById('personDeleteBtn').style.display = p ? '' : 'none';
+  var info = document.getElementById('personModalInfo');
+  var n = p ? countPersonAssignments(name) : 0;
+  info.textContent = n ? '此人目前有 ' + n + ' 筆派工紀錄，改名時會一併更新。' : '';
+  info.style.display = n ? '' : 'none';
+  document.getElementById('personModal').classList.add('active');
+  setTimeout(function(){ var el = document.getElementById('personNameInput'); el.focus(); el.select(); }, 120);
+}
+function closePersonModal(){
+  document.getElementById('personModal').classList.remove('active');
+  editingPerson = null;
+}
+function personModalError(msg){
+  var e = document.getElementById('personModalErr');
+  e.textContent = '⚠ ' + msg; e.style.display = 'block';
+}
+// 保留人員名單中尚未按「確定更新名單」的勾選狀態
+function capturePendingChecks(){
+  var m = {};
+  document.querySelectorAll('#personnelGrid input[type=checkbox]').forEach(function(cb){ m[cb.value] = cb.checked; });
+  return m;
+}
+function restorePendingChecks(m){
+  document.querySelectorAll('#personnelGrid input[type=checkbox]').forEach(function(cb){
+    if (m.hasOwnProperty(cb.value)) { cb.checked = m[cb.value]; cb.parentElement.classList.toggle('checked', cb.checked); }
+  });
+}
+function commitRosterChange(pending, renamedRecords){
+  saveCustomPersonnel();
+  rebuildRoster();
+  localStorage.setItem('ndt_activePersonnel', JSON.stringify(activePersonnel));
+  closePersonModal();
+  renderAll();
+  restorePendingChecks(pending);
+  // 先存人員清單，有改名的派工再逐筆 upsert（循序，不並發）
+  savePersonnelRemote().then(function(){ if (renamedRecords) return cloudSave(true); });
+}
+function savePersonModal(){
+  var name = document.getElementById('personNameInput').value.trim();
+  var type = (document.querySelector('input[name="personType"]:checked') || {}).value || 'temp';
+  if (!name) { personModalError('請輸入姓名'); return; }
+  if (!isValidPersonName(name)) { personModalError('姓名最多 12 字，且不可含 < > " \' ` \\ | & 等符號'); return; }
+  if (name !== editingPerson && ALL_PERSONNEL.indexOf(name) !== -1) { personModalError('名單中已有「' + name + '」'); return; }
+
+  var pending = capturePendingChecks();
+  var renamed = 0;
+  if (editingPerson) {
+    var p = findCustom(editingPerson);
+    if (!p) { closePersonModal(); return; }
+    var old = p.name;
+    if (name !== old) {
+      p.name = name;
+      assignments.forEach(function(a){ if (a.person === old) { a.person = name; renamed++; } });
+      if (renamed) saveAssignments();
+      var i = activePersonnel.indexOf(old);
+      if (i !== -1) activePersonnel[i] = name;
+      if (pending.hasOwnProperty(old)) { pending[name] = pending[old]; delete pending[old]; }
+    }
+    p.type = type;
+  } else {
+    customPersonnel.push({ name: name, type: type });
+    activePersonnel.push(name);          // 新增即列入工作人員
+    pending[name] = true;
+  }
+  if (type === 'contractor') document.body.classList.remove('con-collapsed');   // 讓使用者看到移到協力商區塊
+  commitRosterChange(pending, renamed);
+  logSync((editingPerson ? '已更新人員：' : '已新增人員：') + name + '（' + (type === 'contractor' ? '協力商' : '臨時支援') + '）' +
+          (renamed ? '，並更新 ' + renamed + ' 筆派工姓名' : ''));
+}
+function deletePersonFromModal(){
+  var name = editingPerson;
+  if (!name || !findCustom(name)) return;
+  var n = countPersonAssignments(name);
+  if (n) {
+    personModalError('「' + name + '」仍有 ' + n + ' 筆派工紀錄，無法刪除。請先刪除其派工；或在名單中取消勾選（不列入工作人員）即可。');
+    return;
+  }
+  if (!confirm('確定要將「' + name + '」從名單中刪除嗎？')) return;
+  var pending = capturePendingChecks();
+  delete pending[name];
+  customPersonnel = customPersonnel.filter(function(p){ return p.name !== name; });
+  activePersonnel = activePersonnel.filter(function(x){ return x !== name; });
+  commitRosterChange(pending, 0);
+  logSync('已刪除人員：' + name);
+}
+
 // ============== ASSIGN PERSON GRID ==============
 function renderAssignPersonGrid() {
   var grid = document.getElementById('assignPersonGrid');
   grid.innerHTML = '';
   var dividerAdded = false;
-  activePersonnel.forEach(function(name) {
+  calendarOrder().forEach(function(name) {
     var con = isContractor(name);
     if (con && !dividerAdded) {
       var dv = document.createElement('div'); dv.className = 'contractor-divider';
       dv.innerHTML = '<span class="con-toggle"></span>協力商（' + CONTRACTORS.filter(function(n){ return activePersonnel.indexOf(n) !== -1; }).length + ' 人）'; dv.onclick = toggleContractors; grid.appendChild(dv); dividerAdded = true;
     }
-    var lbl = document.createElement('label');
-    lbl.className = con ? 'contractor' : '';
-    lbl.innerHTML = '<input type="checkbox" value="' + name + '" onchange="this.parentElement.classList.toggle(\'checked\', this.checked)"> ' + name;
-    grid.appendChild(lbl);
+    grid.appendChild(makePersonLabel(name, false, false));
   });
 }
 
@@ -1385,7 +1611,7 @@ function renderMonthlyCalendar() {
     var isOdd = idx % 2 === 1;
     var con = isContractor(person);
     if (con && !_sepDone) { html += '<tr class="contractor-sep" onclick="toggleContractors()"><td class="name-cell" style="background:#f8e3c0!important;"><span class="con-toggle"></span>協力商（' + CONTRACTORS.filter(function(n){ return activePersonnel.indexOf(n) !== -1; }).length + '）</td><td colspan="' + days + '">點擊展開／收合（不計入已派出人數／剩餘可用人力）</td></tr>'; _sepDone = true; }
-    html += '<tr' + (con ? ' class="contractor-row"' : '') + '><td class="name-cell ' + (con ? 'contractor' : (isOdd ? 'odd' : '')) + '">' + person + '</td>';
+    html += '<tr' + (con ? ' class="contractor-row"' : '') + '><td class="name-cell ' + nameCellClass(person, isOdd) + '">' + nameCellText(person) + '</td>';
     for (var d = 1; d <= days; d++) {
       var ds  = dateStr(currentYear, currentMonth, d);
       var dow = getDayOfWeek(currentYear, currentMonth, d);
@@ -1440,9 +1666,19 @@ function renderMonthlyCalendar() {
   table.innerHTML = html;
 }
 
+// 月曆排列：課內同仁 → 臨時支援 → 協力商
 function calendarOrder(){
-  return activePersonnel.filter(function(n){ return !isContractor(n); })
+  return activePersonnel.filter(function(n){ return !isContractor(n) && !isTemp(n); })
+    .concat(activePersonnel.filter(function(n){ return isTemp(n); }))
     .concat(activePersonnel.filter(function(n){ return isContractor(n); }));
+}
+function nameCellClass(person, isOdd){
+  if (isContractor(person)) return 'contractor';
+  if (isTemp(person)) return 'temp';
+  return isOdd ? 'odd' : '';
+}
+function nameCellText(person){
+  return person + (isTemp(person) ? '<span class="name-tag">支援</span>' : '');
 }
 function renderCalendar() {
   if (viewMode === 'monthly') renderMonthlyCalendar();
@@ -1522,7 +1758,7 @@ function renderBiweeklyCalendar() {
     var isOdd = idx % 2 === 1;
     var con = isContractor(person);
     if (con && !_sepDone2) { html += '<tr class="contractor-sep" onclick="toggleContractors()"><td class="name-cell" style="background:#f8e3c0!important;"><span class="con-toggle"></span>協力商（' + CONTRACTORS.filter(function(n){ return activePersonnel.indexOf(n) !== -1; }).length + '）</td><td colspan="14">點擊展開／收合（不計入已派出人數／剩餘可用人力）</td></tr>'; _sepDone2 = true; }
-    html += '<tr' + (con ? ' class="contractor-row"' : '') + '><td class="name-cell ' + (con ? 'contractor' : (isOdd ? 'odd' : '')) + '">' + person + '</td>';
+    html += '<tr' + (con ? ' class="contractor-row"' : '') + '><td class="name-cell ' + nameCellClass(person, isOdd) + '">' + nameCellText(person) + '</td>';
     dates.forEach(function(info, i) {
       var ds = info.ds;
       var isWeekend = info.dow === 0 || info.dow === 6;
@@ -1689,7 +1925,7 @@ renderAll();
 
   // 隱藏派工列表中的刪除按鈕和清除全部
   var style = document.createElement('style');
-  style.textContent = 'body.hr-role-guest .del-x { display: none !important; } body.hr-role-guest .btn-danger { display: none !important; }';
+  style.textContent = 'body.hr-role-guest .del-x { display: none !important; } body.hr-role-guest .btn-danger { display: none !important; } body.hr-role-guest .edit-pen, body.hr-role-guest .add-person-btn { display: none !important; }';
   document.head.appendChild(style);
 })();
 
