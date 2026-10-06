@@ -47,6 +47,7 @@
   .contractor-divider .add-person-btn { margin-left: 10px; }
   .edit-pen { margin-left: auto; padding: 0 5px; border-radius: 3px; font-size: 12px; opacity: 0.5; cursor: pointer; }
   .edit-pen:hover { opacity: 1; background: rgba(0,0,0,0.1); }
+  /* 臨時支援姓名格：青綠色底＋左側色條 */
   #calendarTable td.name-cell.temp { background: #d1f2eb; color: #0e6655; box-shadow: inset 4px 0 0 #17a589; }
   .name-tag { font-size: 11px; font-weight: normal; padding: 0 4px; margin-left: 4px; border-radius: 3px; background: #17a589; color: #fff; vertical-align: middle; line-height: 16px; display: inline-block; }
   .id-switch { display: flex; gap: 8px; }
@@ -118,6 +119,23 @@
   .assignment-item { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; border-radius: 4px; margin-bottom: 3px; font-size: 12px; }
   .assignment-item .del-x { cursor: pointer; color: #e74c3c; font-weight: bold; margin-left: 8px; }
   .assignment-item .del-x:hover { color: #c0392b; }
+
+  /* 派工紀錄：工作項目快捷篩選 */
+  .assign-filter-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 0 4px; }
+  .cat-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; border: 1px solid var(--c); background: #fff; color: var(--c); font-size: 12px; font-weight: bold; cursor: pointer; font-family: inherit; line-height: 1.2; }
+  .cat-chip:hover { background: color-mix(in srgb, var(--c) 10%, #fff); }
+  .cat-chip .cnt { min-width: 18px; padding: 0 5px; border-radius: 9px; background: color-mix(in srgb, var(--c) 14%, #fff); font-size: 11px; text-align: center; }
+  .cat-chip.active { background: var(--c); color: #fff; }
+  .cat-chip.active .cnt { background: rgba(255,255,255,0.28); }
+  .cat-chip.empty { opacity: 0.45; }
+  .cat-chip.empty.active { opacity: 1; }
+
+  /* 本期間工作圖例（方案A：同工作項目同色系，不同工號換深淺＋代碼） */
+  .job-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 8px; font-size: 13px; color: #444; }
+  .job-legend .jl-title { font-weight: bold; color: #1a5276; margin-right: 2px; }
+  .job-legend .jl-item { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; border-radius: 4px; background: #f6f8fa; border: 1px solid #e3e7eb; }
+  .job-legend .jl-sw { min-width: 46px; padding: 2px 6px; border-radius: 3px; color: #fff; font-weight: bold; text-align: center; font-size: 12px; }
+  .job-legend .jl-meta { color: #888; font-size: 12px; }
 
   /* Cloud sync status */
   .sync-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -267,7 +285,7 @@
         </div>
         <div class="input-group">
           <label>工作項目</label>
-          <select id="assignCategory">
+          <select id="assignCategory" onchange="updateAbbrHint()">
             <option value="大修工作">大修工作</option>
             <option value="機械工場委託單">機械工場委託單</option>
             <option value="外部工作">外部工作</option>
@@ -287,9 +305,15 @@
             <input type="text" id="assignLocation" placeholder="例：大潭電廠">
           </div>
         </div>
-        <div class="input-group">
-          <label>備註說明</label>
-          <input type="text" id="assignNote" placeholder="例：大潭CC#7大修">
+        <div class="date-row">
+          <div class="input-group" style="flex:1;">
+            <label>備註說明</label>
+            <input type="text" id="assignNote" placeholder="例：大潭CC#7大修" oninput="updateAbbrHint()">
+          </div>
+          <div class="input-group">
+            <label>格內簡稱 <span style="font-weight:normal;color:#999;">(選填)</span></label>
+            <input type="text" id="assignAbbr" maxlength="6" placeholder="自動" style="min-width:0;width:96px;">
+          </div>
         </div>
         <button class="btn btn-success" onclick="addAssignment()" style="align-self:flex-start;">➕ 新增派工</button>
       </div>
@@ -308,10 +332,11 @@
     </div>
   </div>
   <div id="assignListContent" style="display:none;">
-    <div style="padding:6px 0 4px;">
+    <div class="assign-filter-bar">
       <input type="text" id="assignSearchBox" placeholder="🔍 搜尋姓名、項目、備註..."
              oninput="renderAssignmentList()"
-             style="padding:4px 10px;border:1px solid #ccc;border-radius:4px;font-size:12px;width:220px;font-family:inherit;">
+             style="padding:4px 10px;border:1px solid #ccc;border-radius:4px;font-size:12px;width:220px;font-family:inherit;margin-right:4px;">
+      <span id="catChips" style="display:contents;"></span>
     </div>
     <div class="assignment-list" id="assignmentList"></div>
   </div>
@@ -321,6 +346,7 @@
 <div class="panel calendar-panel">
   <div class="panel-title"><span>📅 月曆總覽</span></div>
   <div class="table-wrap">
+    <div class="job-legend" id="jobLegend"></div>
     <table id="calendarTable"></table>
   </div>
 </div>
@@ -491,6 +517,7 @@ function applyServerRecord(srv) {
     id: srv.id, person: renameName(srv.person), category: srv.category,
     start: normDate(srv.start), end: normDate(srv.end), note: srv.note || '',
     empId: srv.empId || '', location: srv.location || '', maintainer: srv.maintainer || '',
+    abbr: (srv.abbr !== undefined && srv.abbr !== null) ? cleanAbbr(srv.abbr) : (idx !== -1 ? (assignments[idx].abbr || '') : ''),
     updatedAt: srv.updatedAt || ''
   };
   if (idx === -1) assignments.push(rec);
@@ -1018,7 +1045,10 @@ function cloudLoad(silent) {
         }
         if (data.assignments) {
           // 標準化日期格式（Google Sheets 可能回傳 2026-03-26T16:00:00）
+          var localAbbr = {};
+          assignments.forEach(function(x) { if (x.abbr) localAbbr[x.id] = x.abbr; });
           assignments = data.assignments.map(function(a) {
+            a.abbr = (a.abbr !== undefined && a.abbr !== null) ? cleanAbbr(a.abbr) : (localAbbr[a.id] || '');
             a.start = normDate(a.start);
             a.end   = normDate(a.end);
             a.person = renameName(a.person);
@@ -1060,9 +1090,9 @@ function togglePanel(contentId, btn) {
 // ============== PERSONNEL MANAGEMENT ==============
 // 產生一個人員勾選標籤；自訂人員（臨時支援／自訂協力商）附「✎」可改名、切換身分
 function makePersonLabel(name, isActive, withPen) {
-  var con = isContractor(name), tmp = isTemp(name);
+  var con = isContractor(name);
   var lbl = document.createElement('label');
-  lbl.className = (con ? 'contractor ' : '') + (tmp ? 'temp ' : '') + (isActive ? 'checked' : '');
+  lbl.className = (con ? 'contractor ' : '') + (isActive ? 'checked' : '');
   lbl.innerHTML = '<input type="checkbox" value="' + name + '" ' + (isActive ? 'checked' : '') +
     ' onchange="this.parentElement.classList.toggle(\'checked\', this.checked)"> ' + name;
   if (withPen && findCustom(name)) {
@@ -1269,13 +1299,14 @@ function addAssignment() {
 
   var empId = document.getElementById('assignEmpId').value.trim();
   var location = document.getElementById('assignLocation').value.trim();
+  var abbr = cleanAbbr(document.getElementById('assignAbbr').value);
   var user = getLoggedInUser();
   var maintainer = user ? user.account : '';
   persons.forEach(function(person) {
     var record = {
       id: Date.now() + '_' + Math.random().toString(36).slice(2,6),
       person: person, start: start, end: end, category: cat, note: note,
-      empId: empId, location: location,
+      empId: empId, location: location, abbr: abbr,
       maintainer: maintainer
     };
     assignments.push(record);
@@ -1286,6 +1317,8 @@ function addAssignment() {
   document.getElementById('assignNote').value = '';
   document.getElementById('assignEmpId').value = '';
   document.getElementById('assignLocation').value = '';
+  document.getElementById('assignAbbr').value = '';
+  updateAbbrHint();
   selectAllAssignPerson(false);
   cloudSave(true);   // 逐筆 upsert 剛剛新增的這幾筆（不動其他人的資料）
 }
@@ -1371,6 +1404,154 @@ function clearAllAssignments() {
     updateSyncBadge();
     logSync('已清除全部派工');
   });
+}
+
+// ============== 機組配色（方案A）==============
+// 同一工作項目維持同色系；同項目內「不同工號」分配不同深淺，時間重疊的工號保證不撞色
+var JOB_PALETTES = {
+  '大修工作': ['#1565C0', '#0D3B7A', '#00838F', '#3949AB', '#0288D1', '#5C6BC0'],   // 冷色系
+  '外部工作': ['#B71C1C', '#AD1457', '#880E4F', '#BF360C']                          // 暖色系
+};
+var JOB_COLOR_MAP = {};
+
+// 判斷「同一個機組/案件」：優先用工號，沒填工號才用 地點＋備註
+function jobKey(a) {
+  var emp = String(a.empId || '').trim();
+  return a.category + '|' + (emp ? 'E:' + emp : 'N:' + (a.location || '') + '|' + (a.note || ''));
+}
+// 依「開始日期」排序逐一配色：挑第一個沒被「時間重疊的其他工號」用掉的顏色
+// → 結果只由資料決定，翻週、換電腦顏色都一樣
+function buildJobColors() {
+  var jobs = {};
+  assignments.forEach(function(a) {
+    if (!JOB_PALETTES[a.category]) return;
+    var s = normDate(a.start), e = normDate(a.end);
+    if (!s || !e) return;
+    if (s > e) { var t = s; s = e; e = t; }
+    var k = jobKey(a);
+    var j = jobs[k] || (jobs[k] = { key: k, cat: a.category, start: s, end: e });
+    if (s < j.start) j.start = s;
+    if (e > j.end) j.end = e;
+  });
+  var list = Object.keys(jobs).map(function(k) { return jobs[k]; })
+    .sort(function(x, y) { return x.start.localeCompare(y.start) || x.key.localeCompare(y.key); });
+  var map = {}, placed = {};
+  list.forEach(function(j) {
+    var pal = JOB_PALETTES[j.cat], done = placed[j.cat] || (placed[j.cat] = []);
+    var used = {};
+    done.forEach(function(o) { if (o.start <= j.end && o.end >= j.start) used[o.idx] = 1; });
+    var idx = 0;
+    while (used[idx] && idx < pal.length) idx++;
+    if (idx >= pal.length) idx = done.length % pal.length;   // 同時超過色盤數量才會重複，靠代碼區分
+    j.idx = idx;
+    done.push(j);
+    map[j.key] = pal[idx];
+  });
+  return map;
+}
+function jobColor(a) {
+  if (JOB_PALETTES[a.category]) return JOB_COLOR_MAP[jobKey(a)] || JOB_PALETTES[a.category][0];
+  return CATEGORY_COLORS[a.category] || '#999';
+}
+// 需加廠別前綴的電廠（#N 代碼前加一字）
+var PLANT_PREFIX = { '協和': '協', '林口': '林', '和平': '和' };
+function plantPrefix(note, location) {
+  var texts = [String(note || ''), String(location || '')];
+  for (var t = 0; t < texts.length; t++) {
+    var best = -1, pf = '';
+    for (var k in PLANT_PREFIX) {
+      var i = texts[t].indexOf(k);
+      if (i !== -1 && (best === -1 || i < best)) { best = i; pf = PLANT_PREFIX[k]; }
+    }
+    if (pf) return pf;   // 備註優先，備註沒寫廠名才看工作地點
+  }
+  return '';
+}
+function cleanAbbr(v) { return String(v || '').replace(/[<>"'`&\\]/g, '').trim().slice(0, 6); }
+// 格內代碼：手填簡稱 > 從備註擷取機組代碼（GT3-1、ST3、CC#7、#7、2號機）> 備註/項目前兩字
+function cellCode(a) {
+  var ab = cleanAbbr(a.abbr);
+  if (ab) return ab;
+  var note = String(a.note || '');
+  var m = note.match(/(?:GT|ST|CC|CT)\s*#?\s*\d+(?:\s*-\s*\d+)?|#\s*\d+(?:\s*-\s*\d+)?|\d+\s*號機/gi);
+  if (m && m.length) {
+    var pfx = plantPrefix(note, a.location);
+    var uniq = [];
+    m.forEach(function(x) {
+      x = x.replace(/\s+/g, '').toUpperCase();
+      // 協和／林口／和平：#4、4號機 → 協#4、林#4、和#4
+      if (pfx) {
+        var num = x.match(/^#(\d+(?:-\d+)?)$/) || x.match(/^(\d+)號機$/);
+        if (num) x = pfx + '#' + num[1];
+      }
+      if (uniq.indexOf(x) === -1) uniq.push(x);
+    });
+    if (uniq.length === 1) return uniq[0].slice(0, 6);
+    if (/發電機/.test(note)) return '發電機';
+    return (uniq[0] + '+').slice(0, 6);
+  }
+  var t = note || a.category || '';
+  return t.length > 2 ? t.substring(0, 2) : t;
+}
+function updateAbbrHint() {
+  var el = document.getElementById('assignAbbr');
+  if (!el) return;
+  var note = document.getElementById('assignNote').value.trim();
+  el.placeholder = note ? '自動：' + cellCode({ note: note, category: document.getElementById('assignCategory').value }) : '自動';
+}
+
+// 目前檢視區間（雙周 / 單月）
+function getViewPeriod() {
+  if (viewMode === 'biweekly') {
+    var we = new Date(currentWeekStart);
+    we.setDate(we.getDate() + 13);
+    return { start: fmtLocalDate(new Date(currentWeekStart)), end: fmtLocalDate(we) };
+  }
+  var y = currentYear, mo = currentMonth, dim = new Date(y, mo + 1, 0).getDate();
+  return {
+    start: y + '-' + String(mo + 1).padStart(2, '0') + '-01',
+    end:   y + '-' + String(mo + 1).padStart(2, '0') + '-' + String(dim).padStart(2, '0')
+  };
+}
+
+// 月曆上方圖例：列出本期間有出現的大修／外部工作（每個工號一項）
+function renderJobLegend() {
+  var box = document.getElementById('jobLegend');
+  if (!box) return;
+  var per = getViewPeriod(), groups = {}, order = [];
+  assignments.forEach(function(a) {
+    if (!JOB_PALETTES[a.category]) return;
+    if (activePersonnel.indexOf(a.person) === -1) return;
+    var s = normDate(a.start), e = normDate(a.end);
+    if (!s || !e || s > per.end || e < per.start) return;
+    var k = jobKey(a), g = groups[k];
+    if (!g) {
+      g = groups[k] = { key: k, a: a, cat: a.category, persons: {}, staff: {}, codes: {}, start: s, end: e };
+      order.push(g);
+    }
+    g.persons[a.person] = 1;
+    if (!isContractor(a.person)) g.staff[a.person] = 1;
+    var c = cellCode(a); g.codes[c] = (g.codes[c] || 0) + 1;
+    if (s < g.start) g.start = s;
+    if (e > g.end) g.end = e;
+  });
+  if (!order.length) { box.innerHTML = ''; return; }
+  var catRank = Object.keys(JOB_PALETTES);
+  order.sort(function(x, y) {
+    return catRank.indexOf(x.cat) - catRank.indexOf(y.cat) || x.start.localeCompare(y.start);
+  });
+  var md = function(ds) { var p = ds.split('-'); return (+p[1]) + '/' + (+p[2]); };
+  box.innerHTML = '<span class="jl-title">本期間工作：</span>' + order.map(function(g) {
+    var code = Object.keys(g.codes).sort(function(x, y) { return g.codes[y] - g.codes[x]; })[0];
+    var n = Object.keys(g.persons).length, ns = Object.keys(g.staff).length;
+    var desc = g.a.note || g.a.location || g.cat;
+    var tip = g.cat + (g.a.empId ? '\n工號：' + g.a.empId : '') + (g.a.location ? '\n地點：' + g.a.location : '') +
+              '\n人員：' + Object.keys(g.persons).join('、');
+    return '<span class="jl-item" title="' + tip.replace(/"/g, '&quot;') + '">' +
+      '<span class="jl-sw" style="background:' + jobColor(g.a) + ';">' + code + '</span>' +
+      desc + ' <span class="jl-meta">' + md(g.start) + '–' + md(g.end) + '・' + n + '人' +
+      (n !== ns ? '（協力' + (n - ns) + '）' : '') + '</span></span>';
+  }).join('');
 }
 
 // ============== RENDERING ==============
@@ -1469,11 +1650,13 @@ function isAssignedOn(a, person, ds) {
 }
 
 function renderAll() {
+  JOB_COLOR_MAP = buildJobColors();
   renderPersonnelGrid();
   renderAssignPersonGrid();
   renderLegend();
   renderAssignmentList();
   renderCalendar();
+  renderJobLegend();
   setTimeout(resizeCalendar, 80);
 
   var prevBtn = document.getElementById('btnPrev');
@@ -1512,6 +1695,30 @@ function renderLegend() {
   div.innerHTML += '<span class="legend-item"><span class="legend-color" style="background:#fde8e8;border-color:#e74c3c;"></span><span style="color:#c0392b;">國定假日</span></span>';
 }
 
+// 工作項目快捷篩選（'' = 全部）
+var assignCatFilter = '';
+function setAssignCatFilter(cat) {
+  assignCatFilter = (assignCatFilter === cat) ? '' : cat;   // 再點一次同一個 = 取消篩選
+  renderAssignmentList();
+}
+function renderCatChips(baseList) {
+  var box = document.getElementById('catChips');
+  if (!box) return;
+  var counts = {};
+  baseList.forEach(function(a){ counts[a.category] = (counts[a.category] || 0) + 1; });
+  var chip = function(cat, label, color, n) {
+    var on = (assignCatFilter === cat);
+    return '<button type="button" class="cat-chip' + (on ? ' active' : '') + (n ? '' : ' empty') + '"' +
+      ' style="--c:' + color + ';" data-cat="' + cat + '" onclick="setAssignCatFilter(this.dataset.cat)">' +
+      label + '<span class="cnt">' + n + '</span></button>';
+  };
+  var html = chip('', '全部', '#2c3e50', baseList.length);
+  Object.keys(CATEGORY_COLORS).forEach(function(cat) {
+    html += chip(cat, cat, CATEGORY_COLORS[cat], counts[cat] || 0);
+  });
+  box.innerHTML = html;
+}
+
 function renderAssignmentList() {
   var div = document.getElementById('assignmentList');
   var label = document.getElementById('assignCountLabel');
@@ -1519,20 +1726,7 @@ function renderAssignmentList() {
   var keyword = searchBox ? searchBox.value.trim().toLowerCase() : '';
 
   // 計算當前檢視區間的起訖日期字串
-  var periodStart, periodEnd;
-  if (viewMode === 'biweekly') {
-    var ws = new Date(currentWeekStart);
-    var we = new Date(currentWeekStart);
-    we.setDate(we.getDate() + 13);
-    periodStart = fmtLocalDate(ws);
-    periodEnd   = fmtLocalDate(we);
-  } else {
-    // 單月模式
-    var y = currentYear, mo = currentMonth;
-    var daysInMo = new Date(y, mo + 1, 0).getDate();
-    periodStart = y + '-' + String(mo + 1).padStart(2, '0') + '-01';
-    periodEnd   = y + '-' + String(mo + 1).padStart(2, '0') + '-' + String(daysInMo).padStart(2, '0');
-  }
+  var _per = getViewPeriod(), periodStart = _per.start, periodEnd = _per.end;
 
   // 先篩出與當前區間有重疊的派工（派工結束 >= 區間開始 且 派工開始 <= 區間結束）
   var inPeriod = assignments.filter(function(a) {
@@ -1542,29 +1736,37 @@ function renderAssignmentList() {
   });
 
   var sorted = inPeriod.slice().sort(function(a, b) { return a.start.localeCompare(b.start); });
-  var filtered = sorted;
+  var byKeyword = sorted;
   if (keyword) {
-    filtered = sorted.filter(function(a) {
-      var text = (a.person || '') + (a.category || '') + (a.note || '') + (a.start || '') + (a.end || '') + (a.maintainer || '');
+    byKeyword = sorted.filter(function(a) {
+      var text = (a.person || '') + (a.category || '') + (a.note || '') + (a.start || '') + (a.end || '') + (a.maintainer || '') + (a.location || '') + (a.empId || '');
       return text.toLowerCase().indexOf(keyword) !== -1;
     });
   }
+  renderCatChips(byKeyword);   // 快捷鍵上的數字 = 目前區間 + 搜尋條件下的筆數
+  var filtered = assignCatFilter
+    ? byKeyword.filter(function(a) { return a.category === assignCatFilter; })
+    : byKeyword;
+  var filtering = keyword || assignCatFilter;
 
   // 標題：顯示「當前區間筆數 / 全部筆數」
   var periodLabel = viewMode === 'biweekly'
     ? periodStart + ' ～ ' + periodEnd
     : currentYear + '/' + (currentMonth + 1) + ' 月';
-  label.textContent = keyword
-    ? '(' + periodLabel + '，符合 ' + filtered.length + ' / ' + inPeriod.length + ' 筆)'
+  label.textContent = filtering
+    ? '(' + periodLabel + (assignCatFilter ? '，' + assignCatFilter : '') + '，符合 ' + filtered.length + ' / ' + inPeriod.length + ' 筆)'
     : '(' + periodLabel + '，共 ' + inPeriod.length + ' 筆，全部 ' + assignments.length + ' 筆)';
 
   if (filtered.length === 0) {
-    div.innerHTML = '<div style="color:#999;padding:8px;">' + (keyword ? '找不到符合「' + keyword + '」的紀錄' : '目前無派工紀錄') + '</div>';
+    var why = [];
+    if (assignCatFilter) why.push('「' + assignCatFilter + '」');
+    if (keyword) why.push('關鍵字「' + keyword + '」');
+    div.innerHTML = '<div style="color:#999;padding:8px;">' + (why.length ? '此區間沒有符合 ' + why.join('＋') + ' 的紀錄' : '目前無派工紀錄') + '</div>';
     return;
   }
 
   div.innerHTML = filtered.map(function(a) {
-    var color = CATEGORY_COLORS[a.category] || '#999';
+    var color = jobColor(a);
     var extra = (a.empId ? ' │ 工號：' + a.empId : '') + (a.location ? ' │ ' + a.location : '');
     return '<div class="assignment-item" style="background:' + color + '22;border-left:4px solid ' + color + ';">' +
       '<span><strong>' + a.person + '</strong> │ ' + a.category + ' │ ' + a.start + ' ~ ' + a.end + extra + (a.note ? ' │ ' + a.note : '') + '</span>' +
@@ -1629,11 +1831,10 @@ function renderMonthlyCalendar() {
         html += '<td class="assigned' + cls + '" style="background:#000!important;color:#fff!important;font-weight:bold;" title="' + title.replace(/"/g,'&quot;') + '">重疊</td>';
       } else if (matched.length === 1) {
         var a = matched[0];
-        var color = CATEGORY_COLORS[a.category] || '#999';
+        var color = jobColor(a);
         if (!con) dailyDeployed[d-1]++;
         var title = a.category + (a.empId?'\n工號：'+a.empId:'') + (a.location?'\n地點：'+a.location:'') + (a.note?'\n備註：'+a.note:'') + '\n' + a.start+' ~ '+a.end;
-        var _t = a.note || a.category;
-        var abbr = _t.length > 2 ? _t.substring(0, 2) : _t;
+        var abbr = cellCode(a);
         html += '<td class="assigned' + cls + '" style="background:'+color+'!important;" title="' + title.replace(/"/g,'&quot;') + '" onclick="removeAssignment(\''+a.id+'\')">' + abbr + '</td>';
       } else {
         html += '<td class="' + cls.trim() + '"></td>';
@@ -1674,12 +1875,10 @@ function calendarOrder(){
 }
 function nameCellClass(person, isOdd){
   if (isContractor(person)) return 'contractor';
-  if (isTemp(person)) return 'temp';
+  if (isTemp(person)) return 'temp';   // 透明草綠色底，不另加「支援」標籤
   return isOdd ? 'odd' : '';
 }
-function nameCellText(person){
-  return person + (isTemp(person) ? '<span class="name-tag">支援</span>' : '');
-}
+function nameCellText(person){ return person; }
 function renderCalendar() {
   if (viewMode === 'monthly') renderMonthlyCalendar();
   else renderBiweeklyCalendar();
@@ -1789,15 +1988,14 @@ function renderBiweeklyCalendar() {
           ' title="' + title.replace(/"/g, '&quot;') + '">重疊</td>';
       } else if (matchedAssigns.length === 1) {
         var a = matchedAssigns[0];
-        var color = CATEGORY_COLORS[a.category] || '#999';
+        var color = jobColor(a);
         if (!con) dailyDeployed[i]++;
         var title = a.category +
           (a.empId ? '\n工號：' + a.empId : '') +
           (a.location ? '\n地點：' + a.location : '') +
           (a.note ? '\n備註：' + a.note : '') +
           '\n' + a.start + ' ~ ' + a.end;
-        var _t2 = a.note || a.category;
-        var displayText = _t2.length > 2 ? _t2.substring(0, 2) : _t2;
+        var displayText = cellCode(a);
         html += '<td class="assigned ' + cls.trim() + '"' +
           ' style="background:' + color + ' !important;' + sepStyle + '"' +
           ' title="' + title.replace(/"/g, '&quot;') + '"' +
