@@ -2130,30 +2130,47 @@ renderAll();
   document.head.appendChild(style);
 })();
 
-// ═══ 把藍色導覽列搬到上層 Dashboard「人資摘要」同一列 ═══
-// 條件：本頁以 iframe 嵌在同網域的 Dashboard 內；找不到「人資摘要」時維持原本藍色標題列
+// ═══ 把藍色導覽列搬到上層 Dashboard 頂端「人資摘要」標題右側 ═══
+// 條件：本頁以 iframe 嵌在同網域的 Dashboard 內；找不到頂端標題時維持原本藍色標題列
 (function() {
   var TARGET_TEXT = '人資摘要';
   var NAV_ID = 'ndtHrDockNav';
-  var pdoc;
+  var pdoc, pwin;
   try {
     if (window.parent === window) return;      // 單獨開啟本頁 → 不處理
-    pdoc = window.parent.document;             // 跨網域會丟錯 → 不處理
+    pwin = window.parent;
+    pdoc = pwin.document;                      // 跨網域會丟錯 → 不處理
     if (!pdoc || !pdoc.body) return;
   } catch (e) { return; }
 
-  // 找到文字為「人資摘要」的元素（往上找到非 inline 的那一層當作「列」）
-  function findTitleRow() {
-    var w = pdoc.createTreeWalker(pdoc.body, NodeFilter.SHOW_TEXT, null);
-    var n;
-    while ((n = w.nextNode())) {
-      if (n.nodeValue.trim() === TARGET_TEXT) {
-        var el = n.parentElement;
-        while (el && el !== pdoc.body && window.parent.getComputedStyle(el).display === 'inline') el = el.parentElement;
-        return el;
-      }
+  // 是否位於側邊選單內（nav / aside，或 class / id 含 side、menu、nav）
+  function inSidebar(el) {
+    for (var x = el; x && x !== pdoc.body; x = x.parentElement) {
+      if (/^(NAV|ASIDE)$/.test(x.tagName)) return true;
+      var key = (typeof x.className === 'string' ? x.className : '') + ' ' + (x.id || '');
+      if (/side|menu|nav/i.test(key)) return true;
     }
-    return null;
+    return false;
+  }
+
+  // 找頂端的「人資摘要」標題：排除側邊選單、不可見的元素，取最上方那一個
+  function findTitleEl() {
+    var w = pdoc.createTreeWalker(pdoc.body, NodeFilter.SHOW_TEXT, null);
+    var n, cands = [];
+    while ((n = w.nextNode())) {
+      if (n.nodeValue.trim() !== TARGET_TEXT) continue;
+      var el = n.parentElement;
+      if (!el || el.closest('#' + NAV_ID)) continue;
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      cands.push({ el: el, top: r.top, left: r.left, side: inSidebar(el) });
+    }
+    if (!cands.length) return null;
+    var pool = cands.filter(function(c) { return !c.side; });
+    if (!pool.length) pool = cands.filter(function(c) { return c.left > 200; });   // 退而求其次：不在最左側欄
+    if (!pool.length) return null;
+    pool.sort(function(a, b) { return a.top - b.top || b.left - a.left; });
+    return pool[0].el;
   }
 
   function injectStyle() {
@@ -2161,30 +2178,30 @@ renderAll();
     var st = pdoc.createElement('style');
     st.id = NAV_ID + '-css';
     st.textContent =
-      '#' + NAV_ID + '{margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;' +
-        'background:linear-gradient(135deg,#1a5276,#2980b9);padding:5px 10px;border-radius:6px;' +
-        'font-family:"Microsoft JhengHei","微軟正黑體",sans-serif;}' +
+      '#' + NAV_ID + '{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-left:16px;' +
+        'background:linear-gradient(135deg,#1a5276,#2980b9);padding:4px 10px;border-radius:6px;vertical-align:middle;' +
+        'font-family:"Microsoft JhengHei","微軟正黑體",sans-serif;font-weight:normal;line-height:1.4;white-space:nowrap;}' +
       '#' + NAV_ID + ' button{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:#fff;' +
-        'padding:4px 12px;border-radius:4px;cursor:pointer;font-size:13px;font-family:inherit;line-height:1.4;}' +
+        'padding:3px 11px;border-radius:4px;cursor:pointer;font-size:13px;font-family:inherit;line-height:1.4;margin:0;}' +
       '#' + NAV_ID + ' button:hover{background:rgba(255,255,255,0.35);}' +
       '#' + NAV_ID + ' button.on{background:rgba(255,255,255,0.45);border-color:rgba(255,255,255,0.7);font-weight:bold;}' +
       '#' + NAV_ID + ' button.rpt{background:#f39c12;border-color:rgba(255,255,255,0.6);font-weight:bold;}' +
-      '#' + NAV_ID + ' .lbl{color:#fff;font-size:15px;font-weight:bold;min-width:150px;text-align:center;}' +
-      '#' + NAV_ID + ' .sep{width:1px;height:20px;background:rgba(255,255,255,0.35);margin:0 4px;}';
+      '#' + NAV_ID + ' .lbl{color:#fff;font-size:15px;font-weight:bold;min-width:160px;text-align:center;}' +
+      '#' + NAV_ID + ' .sep{width:1px;height:18px;background:rgba(255,255,255,0.35);margin:0 4px;}';
     pdoc.head.appendChild(st);
   }
 
   function build() {
-    var row = findTitleRow();
-    if (!row) return null;
+    var title = findTitleEl();
+    if (!title) return null;
     injectStyle();
-    var nav = pdoc.createElement('div');
+    var nav = pdoc.createElement('span');
     nav.id = NAV_ID;
     var mk = function(k, text, fn, cls) {
       var b = pdoc.createElement('button');
       b.type = 'button'; b.textContent = text; b.setAttribute('data-k', k);
       if (cls) b.className = cls;
-      b.addEventListener('click', fn);       // 函式在本頁執行，資料與狀態都留在 iframe 內
+      b.addEventListener('click', function(e) { e.stopPropagation(); fn(); });   // 在本頁執行，資料與狀態都留在 iframe 內
       nav.appendChild(b);
       return b;
     };
@@ -2200,25 +2217,30 @@ renderAll();
     mk('print', '🖨 列印', function() { window.focus(); window.print(); });
     mk('rpt', '📄 週報', function() { generateWeeklyReport(); }, 'rpt');
 
-    row.style.display = 'flex';
-    row.style.alignItems = 'center';
-    row.style.flexWrap = 'wrap';
-    row.style.gap = '8px';
-    row.appendChild(nav);
-    document.body.classList.add('nav-docked');
+    // 放在標題文字右側：標題元素改成橫向排列
+    title.style.display = 'flex';
+    title.style.alignItems = 'center';
+    title.appendChild(nav);
     return nav;
   }
 
-  // 每次重繪後，把本頁的標籤與模式狀態同步到上層按鈕
+  function setText(el, t) { if (el && el.textContent !== t) el.textContent = t; }
+
+  // 同步本頁的標籤與模式狀態到上層按鈕；本頁被隱藏時一起隱藏
   function sync() {
     var nav = pdoc.getElementById(NAV_ID) || build();
     if (!nav) { document.body.classList.remove('nav-docked'); return false; }
     var q = function(k) { return nav.querySelector('[data-k="' + k + '"]'); };
-    q('label').textContent = document.getElementById('monthLabel').textContent;
-    q('prev').textContent  = document.getElementById('btnPrev').textContent;
-    q('next').textContent  = document.getElementById('btnNext').textContent;
+    setText(q('label'), document.getElementById('monthLabel').textContent);
+    setText(q('prev'),  document.getElementById('btnPrev').textContent);
+    setText(q('next'),  document.getElementById('btnNext').textContent);
     q('bi').classList.toggle('on', viewMode === 'biweekly');
     q('mo').classList.toggle('on', viewMode === 'monthly');
+    var fe = window.frameElement;
+    var shown = !fe || fe.offsetParent !== null || (fe.getClientRects && fe.getClientRects().length > 0);
+    var want = shown ? '' : 'none';
+    if (nav.style.display !== want) nav.style.display = want;
+    document.body.classList.add('nav-docked');
     return true;
   }
 
@@ -2232,7 +2254,16 @@ renderAll();
     try { sync(); } catch (e) {}
   };
 
-  // Dashboard 的「人資摘要」若是稍後才產生，最多重試 10 次（共 5 秒）
+  // Dashboard 切換頁面、重畫標題時，自動補回按鈕
+  var pending = null;
+  try {
+    new pwin.MutationObserver(function() {
+      if (pending) return;
+      pending = setTimeout(function() { pending = null; try { sync(); } catch (e) {} }, 200);
+    }).observe(pdoc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+  } catch (e) {}
+
+  // 首次：Dashboard 標題若稍後才出現，最多重試 10 次（共 5 秒）
   var tries = 0;
   (function attempt() {
     var ok = false;
