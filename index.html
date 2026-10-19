@@ -178,6 +178,9 @@
     max-height: 38px;
   }
 
+  /* 導覽列已搬到上層「人資摘要」列時，隱藏本頁藍色標題列（列印時仍顯示） */
+  @media screen { body.nav-docked .header { display: none; } }
+
   @media print {
     body { padding: 0; background: #fff; }
     .panel:not(.calendar-panel), .header .month-nav button { display: none; }
@@ -2125,6 +2128,122 @@ renderAll();
   var style = document.createElement('style');
   style.textContent = 'body.hr-role-guest .del-x { display: none !important; } body.hr-role-guest .btn-danger { display: none !important; } body.hr-role-guest .edit-pen, body.hr-role-guest .add-person-btn { display: none !important; }';
   document.head.appendChild(style);
+})();
+
+// ═══ 把藍色導覽列搬到上層 Dashboard「人資摘要」同一列 ═══
+// 條件：本頁以 iframe 嵌在同網域的 Dashboard 內；找不到「人資摘要」時維持原本藍色標題列
+(function() {
+  var TARGET_TEXT = '人資摘要';
+  var NAV_ID = 'ndtHrDockNav';
+  var pdoc;
+  try {
+    if (window.parent === window) return;      // 單獨開啟本頁 → 不處理
+    pdoc = window.parent.document;             // 跨網域會丟錯 → 不處理
+    if (!pdoc || !pdoc.body) return;
+  } catch (e) { return; }
+
+  // 找到文字為「人資摘要」的元素（往上找到非 inline 的那一層當作「列」）
+  function findTitleRow() {
+    var w = pdoc.createTreeWalker(pdoc.body, NodeFilter.SHOW_TEXT, null);
+    var n;
+    while ((n = w.nextNode())) {
+      if (n.nodeValue.trim() === TARGET_TEXT) {
+        var el = n.parentElement;
+        while (el && el !== pdoc.body && window.parent.getComputedStyle(el).display === 'inline') el = el.parentElement;
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function injectStyle() {
+    if (pdoc.getElementById(NAV_ID + '-css')) return;
+    var st = pdoc.createElement('style');
+    st.id = NAV_ID + '-css';
+    st.textContent =
+      '#' + NAV_ID + '{margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;' +
+        'background:linear-gradient(135deg,#1a5276,#2980b9);padding:5px 10px;border-radius:6px;' +
+        'font-family:"Microsoft JhengHei","微軟正黑體",sans-serif;}' +
+      '#' + NAV_ID + ' button{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:#fff;' +
+        'padding:4px 12px;border-radius:4px;cursor:pointer;font-size:13px;font-family:inherit;line-height:1.4;}' +
+      '#' + NAV_ID + ' button:hover{background:rgba(255,255,255,0.35);}' +
+      '#' + NAV_ID + ' button.on{background:rgba(255,255,255,0.45);border-color:rgba(255,255,255,0.7);font-weight:bold;}' +
+      '#' + NAV_ID + ' button.rpt{background:#f39c12;border-color:rgba(255,255,255,0.6);font-weight:bold;}' +
+      '#' + NAV_ID + ' .lbl{color:#fff;font-size:15px;font-weight:bold;min-width:150px;text-align:center;}' +
+      '#' + NAV_ID + ' .sep{width:1px;height:20px;background:rgba(255,255,255,0.35);margin:0 4px;}';
+    pdoc.head.appendChild(st);
+  }
+
+  function build() {
+    var row = findTitleRow();
+    if (!row) return null;
+    injectStyle();
+    var nav = pdoc.createElement('div');
+    nav.id = NAV_ID;
+    var mk = function(k, text, fn, cls) {
+      var b = pdoc.createElement('button');
+      b.type = 'button'; b.textContent = text; b.setAttribute('data-k', k);
+      if (cls) b.className = cls;
+      b.addEventListener('click', fn);       // 函式在本頁執行，資料與狀態都留在 iframe 內
+      nav.appendChild(b);
+      return b;
+    };
+    var sep = function() { var s = pdoc.createElement('span'); s.className = 'sep'; nav.appendChild(s); };
+    mk('prev', '◀ 上週', function() { changeMonth(-1); });
+    var lbl = pdoc.createElement('span'); lbl.className = 'lbl'; lbl.setAttribute('data-k', 'label'); nav.appendChild(lbl);
+    mk('next', '下週 ▶', function() { changeMonth(1); });
+    mk('today', '今天', function() { goToday(); });
+    sep();
+    mk('bi', '雙周', function() { setViewMode('biweekly'); });
+    mk('mo', '單月', function() { setViewMode('monthly'); });
+    sep();
+    mk('print', '🖨 列印', function() { window.focus(); window.print(); });
+    mk('rpt', '📄 週報', function() { generateWeeklyReport(); }, 'rpt');
+
+    row.style.display = 'flex';
+    row.style.alignItems = 'center';
+    row.style.flexWrap = 'wrap';
+    row.style.gap = '8px';
+    row.appendChild(nav);
+    document.body.classList.add('nav-docked');
+    return nav;
+  }
+
+  // 每次重繪後，把本頁的標籤與模式狀態同步到上層按鈕
+  function sync() {
+    var nav = pdoc.getElementById(NAV_ID) || build();
+    if (!nav) { document.body.classList.remove('nav-docked'); return false; }
+    var q = function(k) { return nav.querySelector('[data-k="' + k + '"]'); };
+    q('label').textContent = document.getElementById('monthLabel').textContent;
+    q('prev').textContent  = document.getElementById('btnPrev').textContent;
+    q('next').textContent  = document.getElementById('btnNext').textContent;
+    q('bi').classList.toggle('on', viewMode === 'biweekly');
+    q('mo').classList.toggle('on', viewMode === 'monthly');
+    return true;
+  }
+
+  // 清掉上一次載入殘留的按鈕（iframe 重新整理時）
+  var old = pdoc.getElementById(NAV_ID);
+  if (old) old.remove();
+
+  var _renderAll = renderAll;
+  renderAll = function() {
+    _renderAll.apply(this, arguments);
+    try { sync(); } catch (e) {}
+  };
+
+  // Dashboard 的「人資摘要」若是稍後才產生，最多重試 10 次（共 5 秒）
+  var tries = 0;
+  (function attempt() {
+    var ok = false;
+    try { ok = sync(); } catch (e) {}
+    if (!ok && ++tries < 10) setTimeout(attempt, 500);
+  })();
+
+  // iframe 卸載時移除上層按鈕，避免留下失效的按鈕
+  window.addEventListener('pagehide', function() {
+    try { var n = pdoc.getElementById(NAV_ID); if (n) n.remove(); } catch (e) {}
+  });
 })();
 
 // ======================== Google Sheets 自動同步 ========================
