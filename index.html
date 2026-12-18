@@ -181,6 +181,56 @@
   /* 導覽列已搬到上層「人資摘要」列時，隱藏本頁藍色標題列（列印時仍顯示） */
   @media screen { body.nav-docked .header { display: none; } }
 
+
+  /* ── 人力績效表（表A／表B）── */
+  .perf-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 99998; align-items: center; justify-content: center; }
+  .perf-overlay.active { display: flex; }
+  .perf-box { background: #fff; width: min(1560px, 97vw); height: 94vh; border-radius: 10px; display: flex; flex-direction: column; box-shadow: 0 8px 30px rgba(0,0,0,0.3); overflow: hidden; }
+  .perf-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; background: linear-gradient(135deg, #0e6655, #16a085); color: #fff; }
+  .perf-head h3 { font-size: 17px; margin-right: 6px; letter-spacing: 1px; }
+  .perf-head button { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.4); color: #fff; padding: 4px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; font-family: inherit; }
+  .perf-head button:hover { background: rgba(255,255,255,0.32); }
+  .perf-head button:disabled { opacity: 0.6; cursor: wait; }
+  .perf-head .perf-x { font-size: 16px; font-weight: bold; padding: 2px 12px; }
+  #perfMonthLbl { font-size: 16px; font-weight: bold; min-width: 120px; text-align: center; }
+  .perf-sp { flex: 1; }
+  .perf-body { flex: 1; overflow: auto; padding: 10px 16px; background: #f4f6f7; }
+  .perf-info { font-size: 12px; color: #555; margin-bottom: 8px; line-height: 1.7; }
+  .perf-ovs { display: inline-block; background: #fff3cd; border: 1px solid #f0d78c; border-radius: 3px; padding: 0 5px; margin-left: 6px; }
+  .perf-sec { background: #fff; border: 1px solid #dde3e6; border-radius: 6px; margin-bottom: 10px; }
+  .perf-sec-h { padding: 6px 10px; font-weight: bold; font-size: 14px; color: #0e6655; border-bottom: 1px solid #e3e8ea; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .perf-sec-h .cnt { font-weight: normal; color: #777; font-size: 12px; }
+  .perf-sec-h .warn { font-weight: bold; color: #b9770e; font-size: 12px; }
+  .perf-empty { padding: 8px 12px; color: #aaa; font-size: 12px; }
+  table.perf-tbl { width: 100%; border-collapse: collapse; table-layout: auto; }
+  table.perf-tbl th, table.perf-tbl td { width: auto; max-width: none; overflow: visible; position: static; z-index: auto; font-size: 13px; padding: 4px 5px; border: 1px solid #e1e6e8; vertical-align: top; }
+  table.perf-tbl th { background: #eef4f3 !important; color: #34495e; font-size: 12px; vertical-align: middle; }
+  table.perf-tbl tr:nth-child(odd) td { background: #fff; }
+  table.perf-tbl tr.perf-off td { background: #f3f3f3 !important; }
+  table.perf-tbl tr.perf-off td > *:not([data-f="inc"]) { opacity: 0.5; }
+  .perf-no { font-weight: bold; color: #555; white-space: nowrap; }
+  .perf-namecell { min-width: 250px; }
+  .perf-tbl input[type=text], .perf-tbl textarea, .perf-tbl select, .perf-tbl input[type=date], .perf-tbl input[type=number] { font-family: inherit; font-size: 13px; padding: 3px 5px; border: 1px solid #ccd3d6; border-radius: 3px; background: #fff; }
+  .perf-name { width: 100%; font-weight: bold; }
+  .perf-period { width: 100%; margin-top: 3px; color: #555; font-size: 12px !important; }
+  .perf-num { width: 54px; text-align: center; }
+  .perf-diff { width: 140px; }
+  .perf-unit { width: 120px; resize: vertical; }
+  .perf-date { width: 135px; }
+  .perf-tbl .perf-ov { background: #fff3cd !important; border-color: #e5c766 !important; }
+  .perf-hint { font-size: 11px; color: #b9770e; margin-top: 2px; }
+  .perf-detcell { min-width: 300px; }
+  .perf-det { font-size: 11.5px; color: #666; text-align: left; line-height: 1.55; }
+  .perf-con { color: #8a5300; }
+  .perf-tag { color: #0e6655; }
+  .perf-acts { margin-top: 3px; }
+  .perf-act { color: #2471a3; cursor: pointer; margin-right: 12px; white-space: nowrap; font-weight: bold; }
+  .perf-act:hover { text-decoration: underline; }
+  .perf-foot { padding: 10px 16px; border-top: 1px solid #dde3e6; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #fff; }
+  .perf-foot .note { font-size: 12px; color: #777; }
+  .perf-foot .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  @media print { .perf-overlay { display: none !important; } }
+
   @media print {
     body { padding: 0; background: #fff; }
     .panel:not(.calendar-panel), .header .month-nav button { display: none; }
@@ -205,6 +255,7 @@
     </span>
     <button onclick="window.print()" style="margin-left:10px;">🖨 列印</button>
     <button onclick="generateWeeklyReport()" style="margin-left:10px;background:#f39c12;border:1px solid rgba(255,255,255,0.6);font-weight:bold;">📄 週報</button>
+    <button class="perf-btn" onclick="openPerfReport()" style="margin-left:10px;background:#16a085;border:1px solid rgba(255,255,255,0.6);font-weight:bold;">📊 績效表</button>
   </div>
 </div>
 
@@ -399,6 +450,33 @@
     </div>
   </div>
 </div>
+
+<!-- 人力績效表（維修人力支援運用 方案績效表 表A／表B） -->
+<div class="perf-overlay" id="perfModal">
+  <div class="perf-box">
+    <div class="perf-head">
+      <h3>📊 維修人力支援運用 績效表</h3>
+      <button onclick="perfShift(-1)">◀ 上月</button>
+      <span id="perfMonthLbl"></span>
+      <button onclick="perfShift(1)">下月 ▶</button>
+      <button id="perfRefreshBtn" onclick="perfRefresh()">🔄 同步最新派工</button>
+      <span class="perf-sp"></span>
+      <button onclick="perfExportSettings()" title="名稱、分區、合併設定存成檔案（換電腦時用）">⬇ 匯出設定</button>
+      <button onclick="perfImportSettings()">⬆ 匯入設定</button>
+      <button class="perf-x" onclick="closePerfReport()" title="關閉（Esc）">✕</button>
+    </div>
+    <div class="perf-body" id="perfBody"></div>
+    <div class="perf-foot">
+      <button class="btn btn-primary" id="perfMergeBtn" onclick="perfMergeSelected()" disabled>🔗 合併勾選項目</button>
+      <span class="note">輸出檔名：115xx_人力績效表_表A／表B.xlsx；表B 沒有核電工作時仍輸出空白表</span>
+      <span class="perf-sp"></span>
+      <button class="btn btn-success" onclick="perfDownload('A')">⬇ 表A</button>
+      <button class="btn btn-success" onclick="perfDownload('B')">⬇ 表B</button>
+      <button class="btn btn-warning" onclick="perfDownload('AB')">⬇ 表A＋表B</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="perfImportFile" accept=".json,application/json" style="display:none" onchange="perfImportFileChosen(this)">
 
 <script>
 // ═══ LOGIN SESSION (from Dashboard) ═══
@@ -753,6 +831,10 @@ function fmtSlashWeekday(d){
   var wd = ['日','一','二','三','四','五','六'][d.getDay()];
   return d.getFullYear() + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + String(d.getDate()).padStart(2,'0') + '（' + wd + '）';
 }
+function weeklyJobNo(a){
+  var e = String(a.empId||'').trim();
+  return /^[A-Z]{1,3}\d{8,}$/i.test(e) ? e.toUpperCase() : '';
+}
 function buildSectionReport(sectionKey, sectionName, range){
   var recs = assignments.filter(function(a){
     if (getPersonSection(a.person) !== sectionKey) return false;
@@ -760,13 +842,32 @@ function buildSectionReport(sectionKey, sectionName, range){
     if (!s || !e) return false;
     return s <= range.end && e >= range.start;
   });
+  // 同一工作項目＋同工號合併成一項，期間取最早開工～最晚完工（115/12/18 改）
+  // NA、K10000 這類共用代碼不是真正工號，不合併，仍依「備註＋地點＋日期」分項
   var groups = [];
   recs.forEach(function(a){
-    var key = (a.category||'') + '|' + (a.note||'') + '|' + (a.location||'') + '|' + a.start + '|' + a.end;
+    var s = normDate(a.start), e = normDate(a.end);
+    if (s > e){ var t = s; s = e; e = t; }
+    var jn = weeklyJobNo(a);
+    var key = jn ? (a.category||'') + '|#' + jn
+                 : (a.category||'') + '|' + (a.note||'') + '|' + (a.location||'') + '|' + s + '|' + e;
     var g = null;
     for (var i=0;i<groups.length;i++){ if (groups[i].key === key){ g = groups[i]; break; } }
-    if (!g){ g = { key:key, category:a.category||'', note:a.note||'', location:a.location||'', empId:a.empId||'', start:a.start, end:a.end, persons:[] }; groups.push(g); }
+    if (!g){ g = { key:key, category:a.category||'', notes:{}, noteOrder:[], locations:[], empId:a.empId||'', start:s, end:e, persons:[], n:0 }; groups.push(g); }
+    if (s < g.start) g.start = s;
+    if (e > g.end) g.end = e;
+    var nt = String(a.note||'').trim();
+    if (nt){ if (!g.notes[nt]){ g.notes[nt] = 0; g.noteOrder.push(nt); } g.notes[nt]++; }
+    var lc = String(a.location||'').trim();
+    if (lc && g.locations.indexOf(lc) === -1) g.locations.push(lc);
     if (g.persons.indexOf(a.person) === -1) g.persons.push(a.person);
+    g.n++;
+  });
+  groups.forEach(function(g){
+    // 標題用出現最多次的備註；地點多個時以「、」連接
+    g.noteOrder.sort(function(x, y){ return g.notes[y] - g.notes[x]; });   // 次數相同維持原順序
+    g.note = g.noteOrder[0] || '';
+    g.location = g.locations.join('、');
   });
   var order = (sectionKey === 'test') ? SECTION_TEST : SECTION_RESEARCH;
   groups.forEach(function(g){ g.persons.sort(function(x,y){ return order.indexOf(x) - order.indexOf(y); }); });
@@ -791,7 +892,8 @@ function buildSectionReport(sectionKey, sectionName, range){
       if (g.location) extra.push('地點：' + g.location);
       if (g.empId)    extra.push('工號：' + g.empId);
       if (extra.length) L.push('　　' + extra.join('　'));
-      if (g.note) L.push('　　備註：' + g.note);
+      if (g.noteOrder.length > 1) L.push('　　備註：' + g.noteOrder.join('、') + '（同工號合併 ' + g.n + ' 筆派工）');
+      else if (g.note) L.push('　　備註：' + g.note);
       L.push('');
       g.persons.forEach(function(p){ allPersons[p] = 1; });
     });
@@ -820,6 +922,737 @@ function generateWeeklyReport(){
   setTimeout(function(){ downloadText('NDT研測課_下週週報_' + dtag + '.txt', researchTxt); }, 500);
   alert('已完成週報：\n・月曆已依「試驗課 → 研測課」重新排序\n・已下載 試驗課、研測課 兩份下週工作文字檔\n（若瀏覽器詢問是否下載多個檔案，請按允許）');
 }
+
+
+// ============== 人力績效表（電力修護處「維修人力支援運用」方案績效表 表A／表B）==============
+// 計算規則（115/12 與 Max 確認）：
+//  ・資料來源＝派工紀錄；支援人數＝平均值（115/12/18 改）：
+//    當月人日 ÷ 該項當月工期天數（最早開工～最晚完工，日曆天），無條件進位；
+//    人日以「人×日」不重複計（同一人同一天重複派工只算一次）；表A 本處、承攬商與表B 都用平均值
+//  ・同工號＝一項（ET 併入同工號）；沒有工號才依「備註」分項；可手動合併／依備註拆開，設定記在這台電腦
+//  ・名單中的協力商計入「承攬商」；表B 只列本處人數
+//  ・大修工作 → 電廠大修；外部工作 → 對外拓展；支援中、南分處、機械工場委託單 → 其它
+//  ・工作地點／備註含核一、核二、核三（核能）→ 改列表B
+//  ・年度預定可支援人數 預設＝實際支援人數
+//  ・工期＝當月內最早開工～最晚完工；電廠大修寫 10/1~10/31，對外拓展寫 10/4 ~ 10/9，單日寫 9/30
+//  ・表A 每區超過 4 項、表B 超過 10 項時，照原格式自動加列
+var PERF_SECTIONS = [
+  { id: 'ovh', name: '新增或既有之電廠大修工作項目', short: '電廠大修', spaced: false },
+  { id: 'rec', name: '新增電廠發包回收之工作項目', short: '發包回收', spaced: false },
+  { id: 'ext', name: '新增對外拓展之維修業務', short: '對外拓展', spaced: true },
+  { id: 'oth', name: '其它', short: '其它', spaced: false },
+  { id: 'B', name: '表B（核電廠）', short: '表B 核電廠', spaced: false }
+];
+var PERF_A_INDEX = { ovh: 0, rec: 1, ext: 2, oth: 3 };
+var PERF_CAT_SECTION = { '大修工作': 'ovh', '外部工作': 'ext', '支援中、南分處': 'oth', '機械工場委託單': 'oth' };
+var PERF_NUCLEAR_RE = /核[一二三]|核能|第[一二三]核/;
+var PERF_SPLIT = '‖';
+var PERF_STORE_KEY = 'ndt_perfSettings';
+// 預設名稱：沿用 115/9、115/10 實際填報的寫法
+var PERF_DEFAULT_NAMES = {
+  '大修工作|HA53314155909': '大潭GT3-1氣渦輪機組大修(TI)',
+  '大修工作|HA53314155910': '大潭GT3-2氣渦輪機組大修(TI)',
+  '大修工作|HA53314155908': '大潭三號機汽機一般大修',
+  '大修工作|HA53314155912': '大潭發電機大修',
+  '大修工作|HA53314155937': '協和 #3 大修',
+  '大修工作|HA53314155903': '核二廠 #1&#2 自主大修檢測',
+  '外部工作|HA53314154038': '大鵬礙管 345 kV NDT',
+  '外部工作|HA53314154079': '高港礙管 345 kV NDT',
+  'M:gen912': '大潭發電機大修'
+};
+// 預設合併：115/10 填報時把 912 與 GEN 9 (919) 合成「大潭發電機大修」
+var PERF_DEFAULT_MERGES = [{ id: 'gen912', keys: ['大修工作|HA53314155912', '大修工作|HA53314155919'] }];
+
+var perfCur = null;      // 目前月份
+var perfLast = null;     // 最近一次計算結果
+var perfSel = {};        // 勾選要合併的項目
+
+function perfLoad() {
+  var st = null;
+  try { st = JSON.parse(localStorage.getItem(PERF_STORE_KEY) || 'null'); } catch (e) { st = null; }
+  if (!st || typeof st !== 'object') {
+    st = { v: 1, names: {}, sections: {}, units: {}, split: {}, merges: [], months: {} };
+    for (var k in PERF_DEFAULT_NAMES) st.names[k] = PERF_DEFAULT_NAMES[k];
+    st.merges = JSON.parse(JSON.stringify(PERF_DEFAULT_MERGES));
+  }
+  ['names', 'sections', 'units', 'split', 'months'].forEach(function(f) {
+    if (!st[f] || typeof st[f] !== 'object' || Array.isArray(st[f])) st[f] = {};
+  });
+  if (!Array.isArray(st.merges)) st.merges = [];
+  return st;
+}
+function perfSave(st) {
+  try { localStorage.setItem(PERF_STORE_KEY, JSON.stringify(st)); }
+  catch (e) { alert('績效表設定無法儲存：' + e.message); }
+}
+
+function perfRange(y, m) {   // m = 1..12（可超出範圍，自動換年）
+  var d = new Date(y, m - 1, 1);
+  y = d.getFullYear(); m = d.getMonth() + 1;
+  var mm = String(m).padStart(2, '0');
+  var dim = new Date(y, m, 0).getDate();
+  return { y: y, m: m, roc: y - 1911, ym: y + '-' + mm, code: (y - 1911) + mm,
+           s: y + '-' + mm + '-01', e: y + '-' + mm + '-' + String(dim).padStart(2, '0') };
+}
+function perfEsc(v) {
+  return String(v === undefined || v === null ? '' : v)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function perfEmpId(a) {
+  var e = String(a.empId || '').trim();
+  return /^(NA|N\/A|無|-|—)?$/i.test(e) ? '' : e;
+}
+function perfNormNote(n) {
+  return String(n || '').replace(/[（(]\s*ET\s*[)）]/ig, '').replace(/\s+/g, '').trim();
+}
+function perfBaseKey(a) {
+  var e = perfEmpId(a);
+  return a.category + '|' + (e || 'N:' + perfNormNote(a.note));
+}
+function perfTopKey(obj) {
+  var best = '', bn = -1;
+  for (var k in obj) if (obj[k] > bn) { bn = obj[k]; best = k; }
+  return best;
+}
+function perfMD(ds) { var p = ds.split('-'); return (+p[1]) + '/' + (+p[2]); }
+function perfPeriod(s, e, spaced) {
+  if (!s || !e) return '';
+  if (s === e) return perfMD(s);
+  return perfMD(s) + (spaced ? ' ~ ' : '~') + perfMD(e);
+}
+function perfNum(v, dflt) {
+  if (v === undefined || v === null || v === '') return dflt;
+  var n = Number(v);
+  return isFinite(n) && n >= 0 ? Math.round(n) : dflt;
+}
+function perfCeilAvg(pd, span) {
+  return span > 0 ? Math.max(0, Math.ceil(pd / span - 1e-9)) : 0;
+}
+function perfAvgText(pd, span, val) {
+  return '（' + pd + ' 人日 ÷ ' + span + ' 天 = ' + (span > 0 ? (pd / span).toFixed(2) : '0') + ' → ' + val + '）';
+}
+function perfAutoName(g, cat) {
+  var n = perfTopKey(g.notes).replace(/^\s*\d{2,3}\s*年度?\s*/, '').replace(/\s*[（(]\s*ET\s*[)）]\s*$/i, '').trim();
+  var loc = perfTopKey(g.locs);
+  if (!n) n = loc || cat;
+  if (cat === '大修工作') {
+    var plant = /電廠$/.test(loc) ? loc.replace(/(發電廠|電廠)$/, '') : '';
+    if (plant && n.indexOf(plant) === -1) n = plant + ' ' + n;
+    if (!/大修|檢測|檢查/.test(n)) n += ' 大修';
+  }
+  return n;
+}
+function perfAutoUnit(g, text) {
+  var m = text.match(/核([一二三])/) || text.match(/第([一二三])核/);
+  if (m) return '第' + m[1] + '核能\n發電廠';
+  return perfTopKey(g.locs) || '';
+}
+function perfPersonSort(a, b) {
+  var ra = sectionRank(a), rb = sectionRank(b);
+  return (ra[0] - rb[0]) || (ra[1] - rb[1]) || (a < b ? -1 : a > b ? 1 : 0);
+}
+
+// 依派工紀錄計算某月的項目
+function perfCollect(R, st) {
+  var ruleOf = {};
+  st.merges.forEach(function(r) { (r.keys || []).forEach(function(k) { ruleOf[k] = r; }); });
+  var groups = {}, order = [], used = 0;
+  assignments.forEach(function(a) {
+    var cat = a.category;
+    if (!PERF_CAT_SECTION[cat]) return;
+    var s = normDate(a.start), e = normDate(a.end);
+    if (!s || !e) return;
+    if (s > e) { var t = s; s = e; e = t; }
+    if (s > R.e || e < R.s) return;
+    used++;
+    var base = perfBaseKey(a);
+    var sub = st.split[base] ? base + PERF_SPLIT + perfNormNote(a.note) : base;
+    var rule = ruleOf[sub] || ruleOf[base] || null;
+    var key = rule ? 'M:' + rule.id : sub;
+    var g = groups[key];
+    if (!g) {
+      g = groups[key] = { key: key, rule: rule, base: {}, subs: {}, cats: {}, emp: {}, notes: {}, locs: {},
+                          staff: {}, con: {}, pd: {}, s: R.e, e: R.s, n: 0 };
+      order.push(g);
+    }
+    g.base[base] = 1; g.subs[sub] = 1;
+    g.cats[cat] = (g.cats[cat] || 0) + 1;
+    var emp = perfEmpId(a); if (emp) g.emp[emp] = 1;
+    var note = String(a.note || '').trim(); if (note) g.notes[note] = (g.notes[note] || 0) + 1;
+    var loc = String(a.location || '').trim(); if (loc) g.locs[loc] = (g.locs[loc] || 0) + 1;
+    if (isContractor(a.person)) g.con[a.person] = 1; else g.staff[a.person] = 1;
+    var cs = s < R.s ? R.s : s, ce = e > R.e ? R.e : e;
+    if (cs < g.s) g.s = cs;
+    if (ce > g.e) g.e = ce;
+    // 人日：記下此人在本項當月出勤的日子（同日重複派工只算一次）
+    var pdm = g.pd[a.person] || (g.pd[a.person] = {});
+    for (var dd = +cs.slice(8); dd <= +ce.slice(8); dd++) pdm[dd] = 1;
+    g.n++;
+  });
+
+  var mo = st.months[R.ym] || {};
+  var secOrder = PERF_SECTIONS.map(function(x) { return x.id; });
+  var items = order.map(function(g) {
+    var cat = perfTopKey(g.cats);
+    var text = Object.keys(g.notes).concat(Object.keys(g.locs)).join(' ');
+    var nuclear = PERF_NUCLEAR_RE.test(text);
+    var autoSec = nuclear ? 'B' : PERF_CAT_SECTION[cat];
+    var sec = st.sections[g.key];
+    if (secOrder.indexOf(sec) === -1) sec = autoSec;
+    var normNotes = {};
+    Object.keys(g.notes).forEach(function(n) { normNotes[perfNormNote(n)] = 1; });
+    var isSplit = !g.rule && g.key.indexOf(PERF_SPLIT) !== -1;
+    var staff = Object.keys(g.staff).sort(perfPersonSort);
+    var con = Object.keys(g.con).sort(perfPersonSort);
+    var ov = mo[g.key] || {};
+    var it = {
+      key: g.key, cat: cat, mergeId: g.rule ? g.rule.id : '', ruleKeys: g.rule ? g.rule.keys.slice() : [],
+      bases: Object.keys(g.base), subs: Object.keys(g.subs), isSplit: isSplit,
+      splitable: !g.rule && !isSplit && Object.keys(normNotes).length > 1,
+      emp: Object.keys(g.emp), notes: g.notes, locs: g.locs, staff: staff, con: con,
+      s: g.s, e: g.e, recs: g.n, nuclear: nuclear, autoSec: autoSec, sec: sec, ov: ov
+    };
+    it.autoName = perfAutoName(g, cat);
+    it.nameOv = Object.prototype.hasOwnProperty.call(st.names, g.key);
+    it.name = it.nameOv ? st.names[g.key] : it.autoName;
+    it.autoUnit = perfAutoUnit(g, text);
+    it.unitOv = Object.prototype.hasOwnProperty.call(st.units, g.key);
+    it.unit = it.unitOv ? st.units[g.key] : it.autoUnit;
+    it.inc = ov.inc !== false;
+    // 平均支援人數＝人日 ÷ 工期天數，無條件進位
+    var pdOf = function(list) { return list.reduce(function(t, p) { return t + Object.keys(g.pd[p] || {}).length; }, 0); };
+    it.span = (+g.e.slice(8)) - (+g.s.slice(8)) + 1;
+    it.sPD = pdOf(staff);
+    it.cPD = pdOf(con);
+    it.autoS = perfCeilAvg(it.sPD, it.span);
+    it.autoC = perfCeilAvg(it.cPD, it.span);
+    it.nS = perfNum(ov.nS, it.autoS);
+    it.nC = perfNum(ov.nC, it.autoC);
+    it.kS = perfNum(ov.kS, it.nS);
+    it.kC = perfNum(ov.kC, it.nC);
+    var secDef = PERF_SECTIONS[secOrder.indexOf(sec)];
+    it.autoPeriod = perfPeriod(g.s, g.e, secDef && secDef.spaced);
+    it.period = (ov.period !== undefined && ov.period !== null) ? ov.period : it.autoPeriod;
+    it.diff = ov.diff || '';
+    it.bs = ov.bs || g.s;
+    it.be = ov.be || g.e;
+    it.bNote = ov.bNote || '';
+    return it;
+  });
+  items.sort(function(a, b) {
+    return (secOrder.indexOf(a.sec) - secOrder.indexOf(b.sec)) ||
+           ((a.inc ? 0 : 1) - (b.inc ? 0 : 1)) ||
+           (a.s < b.s ? -1 : a.s > b.s ? 1 : 0) ||
+           (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  });
+  var byKey = {};
+  items.forEach(function(it) { byKey[it.key] = it; });
+  return { R: R, items: items, byKey: byKey, used: used };
+}
+
+// ── 畫面 ──
+function perfIsOpen() { var m = document.getElementById('perfModal'); return !!m && m.classList.contains('active'); }
+function openPerfReport() {
+  if (isGuestUser()) { alert('僅限登入使用者'); return; }
+  if (!perfCur) { var t = new Date(); perfCur = perfRange(t.getFullYear(), t.getMonth()); }   // 預設上個月
+  perfSel = {};
+  document.getElementById('perfModal').classList.add('active');
+  perfRender();
+}
+function closePerfReport() { document.getElementById('perfModal').classList.remove('active'); }
+function perfShift(d) { perfCur = perfRange(perfCur.y, perfCur.m + d); perfSel = {}; perfRender(); }
+function perfRefresh() {
+  var btn = document.getElementById('perfRefreshBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
+  var done = function() { if (btn) { btn.disabled = false; btn.textContent = '🔄 同步最新派工'; } perfRender(); };
+  Promise.resolve(typeof pullChanges === 'function' ? pullChanges(false) : null).then(done, done);
+}
+
+function perfSecSelect(it) {
+  return '<select data-f="sec" title="放在哪一區">' + PERF_SECTIONS.map(function(s) {
+    return '<option value="' + s.id + '"' + (s.id === it.sec ? ' selected' : '') + '>' + s.short + '</option>';
+  }).join('') + '</select>' + (it.sec !== it.autoSec ? '<div class="perf-hint">原：' + PERF_SECTIONS.filter(function(s){ return s.id === it.autoSec; })[0].short + '</div>' : '');
+}
+function perfNumInput(it, f, val) {
+  var ov = it.ov[f] !== undefined && it.ov[f] !== null && it.ov[f] !== '';
+  return '<input type="number" min="0" step="1" class="perf-num' + (ov ? ' perf-ov' : '') + '" data-f="' + f + '" value="' + val + '">';
+}
+function perfDetail(it) {
+  var noteList = Object.keys(it.notes).map(function(n) { return perfEsc(n) + (it.notes[n] > 1 ? '×' + it.notes[n] : ''); }).join('、');
+  var acts = [];
+  if (it.splitable) acts.push('<span class="perf-act" data-act="split">✂ 依備註拆開</span>');
+  if (it.isSplit) acts.push('<span class="perf-act" data-act="unsplit">⤺ 合回同工號</span>');
+  if (it.mergeId) acts.push('<span class="perf-act" data-act="unmerge">🔗 取消合併</span>');
+  var hasOv = false; for (var k in it.ov) if (k !== 'inc') hasOv = true;
+  if (hasOv) acts.push('<span class="perf-act" data-act="reset">↺ 還原本月自動值</span>');
+  return '<div class="perf-det">' +
+    (it.mergeId ? '<b class="perf-tag">已合併 ' + it.ruleKeys.length + ' 個工號</b> ' : '') +
+    '工號：' + (it.emp.length ? perfEsc(it.emp.join('、')) : '（無）') +
+    '　出勤：' + perfPeriod(it.s, it.e, true) + '（' + it.recs + ' 筆）' +
+    '<br>本處 ' + it.staff.length + ' 人' + perfAvgText(it.sPD, it.span, it.autoS) + '：' + (it.staff.length ? perfEsc(it.staff.join('、')) : '—') +
+    (it.con.length ? '<br><span class="perf-con">協力 ' + it.con.length + ' 人' + perfAvgText(it.cPD, it.span, it.autoC) + '：' + perfEsc(it.con.join('、')) + '</span>' : '') +
+    '<br>備註：' + (noteList || '—') +
+    (Object.keys(it.locs).length ? '　地點：' + perfEsc(Object.keys(it.locs).join('、')) : '') +
+    (acts.length ? '<div class="perf-acts">' + acts.join('') + '</div>' : '') +
+    '</div>';
+}
+function perfRowA(it, no) {
+  var k = perfEsc(it.key);
+  var pOv = it.ov.period !== undefined && it.ov.period !== null;
+  return '<tr class="' + (it.inc ? '' : 'perf-off') + '" data-k="' + k + '">' +
+    '<td><input type="checkbox" data-f="sel"' + (perfSel[it.key] ? ' checked' : '') + ' title="勾選 2 項以上可合併"></td>' +
+    '<td><input type="checkbox" data-f="inc"' + (it.inc ? ' checked' : '') + ' title="列入報表"></td>' +
+    '<td class="perf-no">' + (it.inc ? no + '.' : '—') + '</td>' +
+    '<td class="perf-namecell"><input type="text" class="perf-name' + (it.nameOv ? ' perf-ov' : '') + '" data-f="name" value="' + perfEsc(it.name) + '" placeholder="' + perfEsc(it.autoName) + '" title="名稱（清空＝恢復自動名稱；會記住，下個月沿用）">' +
+    '<input type="text" class="perf-period' + (pOv ? ' perf-ov' : '') + '" data-f="period" value="' + perfEsc(it.period) + '" title="工期（自動：' + perfEsc(it.autoPeriod) + '）"></td>' +
+    '<td>' + perfSecSelect(it) + '</td>' +
+    '<td>' + perfNumInput(it, 'kS', it.kS) + '</td><td>' + perfNumInput(it, 'kC', it.kC) + '</td>' +
+    '<td>' + perfNumInput(it, 'nS', it.nS) + '</td><td>' + perfNumInput(it, 'nC', it.nC) + '</td>' +
+    '<td><input type="text" class="perf-diff' + (it.diff ? ' perf-ov' : '') + '" data-f="diff" value="' + perfEsc(it.diff) + '"></td>' +
+    '<td class="perf-detcell">' + perfDetail(it) + '</td></tr>';
+}
+function perfRowB(it, no) {
+  var k = perfEsc(it.key);
+  return '<tr class="' + (it.inc ? '' : 'perf-off') + '" data-k="' + k + '">' +
+    '<td><input type="checkbox" data-f="sel"' + (perfSel[it.key] ? ' checked' : '') + ' title="勾選 2 項以上可合併"></td>' +
+    '<td><input type="checkbox" data-f="inc"' + (it.inc ? ' checked' : '') + ' title="列入報表"></td>' +
+    '<td class="perf-no">' + (it.inc ? no : '—') + '</td>' +
+    '<td class="perf-namecell"><input type="text" class="perf-name' + (it.nameOv ? ' perf-ov' : '') + '" data-f="name" value="' + perfEsc(it.name) + '" placeholder="' + perfEsc(it.autoName) + '" title="工程名稱（清空＝恢復自動名稱；會記住，下個月沿用）"></td>' +
+    '<td>' + perfSecSelect(it) + '</td>' +
+    '<td><input type="date" class="perf-date' + (it.ov.bs ? ' perf-ov' : '') + '" data-f="bs" value="' + it.bs + '"></td>' +
+    '<td><input type="date" class="perf-date' + (it.ov.be ? ' perf-ov' : '') + '" data-f="be" value="' + it.be + '"></td>' +
+    '<td><textarea rows="2" class="perf-unit' + (it.unitOv ? ' perf-ov' : '') + '" data-f="unit" title="支援單位（可換行）">' + perfEsc(it.unit) + '</textarea></td>' +
+    '<td>' + perfNumInput(it, 'kS', it.kS) + '</td><td>' + perfNumInput(it, 'nS', it.nS) + '</td>' +
+    '<td><input type="text" class="perf-diff' + (it.bNote ? ' perf-ov' : '') + '" data-f="bNote" value="' + perfEsc(it.bNote) + '"></td>' +
+    '<td class="perf-detcell">' + perfDetail(it) + '</td></tr>';
+}
+
+function perfRender() {
+  var body = document.getElementById('perfBody');
+  if (!body) return;
+  var keep = body.scrollTop;
+  var st = perfLoad();
+  var res = perfCollect(perfCur, st);
+  perfLast = res;
+  var R = perfCur;
+  document.getElementById('perfMonthLbl').textContent = R.roc + ' 年 ' + R.m + ' 月';
+  var html = '<div class="perf-info">派工紀錄共 ' + assignments.length + ' 筆，本月列入計算 ' + res.used + ' 筆（大修工作、外部工作、支援中南分處、機械工場委託單；教育訓練、請假、其他不列）。' +
+    '<br>規則：支援人數＝當月人日 ÷ 該項當月工期天數，無條件進位（明細列有算式與不重複人數）；名單中的協力商計入承攬商；同工號為一項；年度預定預設＝實際；核一／核二／核三的工作列表B。' +
+    '<span class="perf-ovs">黃底</span>＝手動改過（名稱、分區、合併會記住沿用；人數、工期只記本月）。</div>';
+  PERF_SECTIONS.forEach(function(sec) {
+    var list = res.items.filter(function(it) { return it.sec === sec.id; });
+    var on = list.filter(function(it) { return it.inc; }).length;
+    var cap = sec.id === 'B' ? 10 : 4;
+    var warn = on > cap ? '<span class="warn">⚠ ' + on + ' 項，超過原表 ' + cap + ' 格，輸出時自動加 ' + (on - cap) + ' 組列</span>' : '';
+    html += '<div class="perf-sec"><div class="perf-sec-h">' + (sec.id === 'B' ? '' : '表A｜') + sec.name +
+      ' <span class="cnt">列入 ' + on + ' 項' + (list.length > on ? '（另有 ' + (list.length - on) + ' 項未列入）' : '') + '</span>' + warn + '</div>';
+    if (!list.length) { html += '<div class="perf-empty">本月無資料</div></div>'; return; }
+    var no = 0;
+    if (sec.id === 'B') {
+      html += '<table class="perf-tbl"><thead><tr><th>選</th><th>列入</th><th>項次</th><th>工程名稱</th><th>區塊</th><th>開始日期</th><th>結束日期</th><th>支援單位</th><th>年度預定</th><th>實際</th><th>備註</th><th>明細（派工紀錄）</th></tr></thead><tbody>';
+      list.forEach(function(it) { if (it.inc) no++; html += perfRowB(it, no); });
+    } else {
+      html += '<table class="perf-tbl"><thead><tr><th rowspan="2">選</th><th rowspan="2">列入</th><th rowspan="2">#</th><th rowspan="2">名稱 ／ 工期</th><th rowspan="2">區塊</th><th colspan="2">年度預定</th><th colspan="2">實際支援</th><th rowspan="2">差異分析及說明</th><th rowspan="2">明細（派工紀錄）</th></tr>' +
+        '<tr><th>本處</th><th>承攬商</th><th>本處</th><th>承攬商</th></tr></thead><tbody>';
+      list.forEach(function(it) { if (it.inc) no++; html += perfRowA(it, no); });
+    }
+    html += '</tbody></table></div>';
+  });
+  body.innerHTML = html;
+  body.scrollTop = keep;
+  perfUpdateMergeBtn();
+}
+function perfUpdateMergeBtn() {
+  var n = Object.keys(perfSel).filter(function(k) { return perfLast && perfLast.byKey[k]; }).length;
+  var b = document.getElementById('perfMergeBtn');
+  if (b) { b.disabled = n < 2; b.textContent = '🔗 合併勾選項目' + (n ? '（' + n + '）' : ''); }
+}
+
+function perfMonthOv(st, key) {
+  var mo = st.months[perfCur.ym] || (st.months[perfCur.ym] = {});
+  return mo[key] || (mo[key] = {});
+}
+function perfCleanMonth(st, key) {
+  var mo = st.months[perfCur.ym];
+  if (!mo || !mo[key]) return;
+  if (!Object.keys(mo[key]).length) delete mo[key];
+  if (!Object.keys(mo).length) delete st.months[perfCur.ym];
+}
+function perfOnChange(ev) {
+  var el = ev.target, f = el.getAttribute('data-f');
+  var tr = el.closest('tr[data-k]');
+  if (!f || !tr) return;
+  var key = tr.getAttribute('data-k');
+  var it = perfLast && perfLast.byKey[key];
+  if (!it) return;
+  if (f === 'sel') {
+    if (el.checked) perfSel[key] = 1; else delete perfSel[key];
+    perfUpdateMergeBtn();
+    return;
+  }
+  var st = perfLoad(), v = el.value, ov;
+  if (f === 'name') {
+    v = v.trim();
+    if (!v || v === it.autoName) delete st.names[key]; else st.names[key] = v;
+  } else if (f === 'sec') {
+    if (v === it.autoSec) delete st.sections[key]; else st.sections[key] = v;
+  } else if (f === 'unit') {
+    v = v.replace(/\r/g, '').trim();
+    if (v === it.autoUnit) delete st.units[key]; else st.units[key] = v;
+  } else if (f === 'inc') {
+    ov = perfMonthOv(st, key);
+    if (el.checked) delete ov.inc; else ov.inc = false;
+    perfCleanMonth(st, key);
+  } else if (f === 'kS' || f === 'kC' || f === 'nS' || f === 'nC') {
+    ov = perfMonthOv(st, key);
+    var auto = { nS: it.autoS, nC: it.autoC, kS: it.nS, kC: it.nC }[f];
+    if (v === '' || Number(v) === auto) delete ov[f]; else ov[f] = perfNum(v, auto);
+    perfCleanMonth(st, key);
+  } else if (f === 'period') {
+    ov = perfMonthOv(st, key);
+    if (v.trim() === it.autoPeriod) delete ov.period; else ov.period = v.trim();
+    perfCleanMonth(st, key);
+  } else if (f === 'bs' || f === 'be') {
+    ov = perfMonthOv(st, key);
+    if (!v || v === (f === 'bs' ? it.s : it.e)) delete ov[f]; else ov[f] = v;
+    perfCleanMonth(st, key);
+  } else if (f === 'diff' || f === 'bNote') {
+    ov = perfMonthOv(st, key);
+    if (v.trim()) ov[f] = v.trim(); else delete ov[f];
+    perfCleanMonth(st, key);
+  } else return;
+  perfSave(st);
+  perfRender();
+}
+function perfOnClick(ev) {
+  var a = ev.target.closest('[data-act]');
+  if (!a) return;
+  var tr = a.closest('tr[data-k]');
+  var it = tr && perfLast && perfLast.byKey[tr.getAttribute('data-k')];
+  if (!it) return;
+  var st = perfLoad(), act = a.getAttribute('data-act');
+  if (act === 'split') {
+    it.bases.forEach(function(b) { st.split[b] = true; });
+  } else if (act === 'unsplit') {
+    it.bases.forEach(function(b) { delete st.split[b]; });
+  } else if (act === 'unmerge') {
+    st.merges = st.merges.filter(function(r) { return r.id !== it.mergeId; });
+    delete st.names[it.key]; delete st.sections[it.key];
+  } else if (act === 'reset') {
+    var mo = st.months[perfCur.ym];
+    if (mo && mo[it.key]) { var inc = mo[it.key].inc; mo[it.key] = {}; if (inc === false) mo[it.key].inc = false; }
+    perfCleanMonth(st, it.key);
+  }
+  perfSave(st);
+  perfRender();
+}
+function perfMergeSelected() {
+  var keys = Object.keys(perfSel).filter(function(k) { return perfLast && perfLast.byKey[k]; });
+  if (keys.length < 2) { alert('請先在「選」欄勾選 2 項以上'); return; }
+  var items = keys.map(function(k) { return perfLast.byKey[k]; });
+  items.sort(function(a, b) { return a.s < b.s ? -1 : a.s > b.s ? 1 : 0; });
+  var name = prompt('合併後的名稱（之後月份會沿用）：', items[0].name);
+  if (name === null) return;
+  var st = perfLoad(), members = [];
+  items.forEach(function(it) {
+    if (it.mergeId) {
+      members = members.concat(it.ruleKeys);
+      st.merges = st.merges.filter(function(r) { return r.id !== it.mergeId; });
+      delete st.names[it.key]; delete st.sections[it.key];
+    } else {
+      members = members.concat(it.subs);
+    }
+  });
+  members = members.filter(function(k, i) { return members.indexOf(k) === i; });
+  var id = 'm' + Date.now().toString(36);
+  st.merges.push({ id: id, keys: members });
+  if (name.trim()) st.names['M:' + id] = name.trim();
+  st.sections['M:' + id] = items[0].sec;
+  perfSave(st);
+  perfSel = {};
+  perfRender();
+}
+
+// ── 設定匯出／匯入（換電腦時用）──
+function perfSaveBlob(filename, blob) {
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(function() { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
+}
+function perfExportSettings() {
+  var blob = new Blob([JSON.stringify(perfLoad(), null, 2)], { type: 'application/json' });
+  perfSaveBlob('人力績效表設定_' + fmtLocalDate(new Date()).replace(/-/g, '') + '.json', blob);
+}
+function perfImportSettings() { document.getElementById('perfImportFile').click(); }
+function perfImportFileChosen(inp) {
+  var f = inp.files && inp.files[0];
+  if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function() {
+    try {
+      var st = JSON.parse(rd.result);
+      if (!st || typeof st !== 'object' || !st.names || !Array.isArray(st.merges)) throw new Error('不是績效表設定檔');
+      if (!confirm('匯入會取代這台電腦目前的績效表設定（名稱、分區、合併、各月修改），確定嗎？')) return;
+      localStorage.setItem(PERF_STORE_KEY, JSON.stringify(st));
+      perfRender();
+      alert('已匯入設定');
+    } catch (e) { alert('匯入失敗：' + e.message); }
+    finally { inp.value = ''; }
+  };
+  rd.readAsText(f, 'utf-8');
+}
+
+// ── Excel 輸出 ──
+var _perfTplPromise = null;
+function perfB64(s) {
+  var bin = atob(String(s).replace(/\s+/g, ''));
+  var u8 = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+function perfLoadTemplates() {
+  if (_perfTplPromise) return _perfTplPromise;
+  var el = document.getElementById('perfTplData');
+  if (!el) return Promise.reject(new Error('找不到內嵌的表A／表B範本'));
+  if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('瀏覽器版本太舊，請改用新版 Edge 或 Chrome'));
+  var stream = new Blob([perfB64(el.textContent)]).stream().pipeThrough(new DecompressionStream('gzip'));
+  _perfTplPromise = new Response(stream).text().then(function(t) { return JSON.parse(t); });
+  _perfTplPromise.catch(function() { _perfTplPromise = null; });
+  return _perfTplPromise;
+}
+function perfColNum(col) { var n = 0; for (var i = 0; i < col.length; i++) n = n * 26 + (col.charCodeAt(i) - 64); return n; }
+function perfRowsOf(xml) {
+  var map = {}, re = /<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, m;
+  while ((m = re.exec(xml))) map[+m[1]] = m[0];
+  return map;
+}
+function perfRenumRow(xml, newR) {
+  xml = xml.replace(/^<row r="\d+"/, '<row r="' + newR + '"');
+  xml = xml.replace(/<c r="([A-Z]+)\d+"/g, '<c r="$1' + newR + '"');
+  // 表A 的 O 欄公式 =IF(L="","",L)：原本是共用公式，插列後改成每列獨立公式
+  xml = xml.replace(/<f[^>]*\/>|<f[^>]*>[^<]*<\/f>/g, '<f>IF(L' + newR + '="","",L' + newR + ')</f>');
+  return xml;
+}
+// 設定儲存格：val = { s: 文字 } 或 { n: 數字 }，可加 style 改格式；空值＝清空（保留格式）
+function perfSetCell(rowXml, col, r, val) {
+  var ref = col + r;
+  var re = new RegExp('<c r="' + ref + '"([^>]*?)(?:\\/>|>[\\s\\S]*?<\\/c>)');
+  var m = rowXml.match(re);
+  var sm = m ? m[1].match(/ s="(\d+)"/) : null;
+  var style = (val.style !== undefined && val.style !== null) ? String(val.style) : (sm ? sm[1] : null);
+  var cell = '<c r="' + ref + '"' + (style !== null ? ' s="' + style + '"' : '');
+  if (val.n !== undefined && val.n !== null && val.n !== '' && isFinite(Number(val.n))) {
+    cell += '><v>' + Number(val.n) + '</v></c>';
+  } else if (val.s !== undefined && val.s !== null && String(val.s) !== '') {
+    cell += ' t="inlineStr"><is><t xml:space="preserve">' + perfEsc(val.s) + '</t></is></c>';
+  } else {
+    cell += '/>';
+  }
+  if (m) return rowXml.replace(m[0], function() { return cell; });
+  // 原列沒有這一格：依欄位順序插入
+  if (/\/>$/.test(rowXml) && rowXml.indexOf('</row>') === -1) rowXml = rowXml.replace(/\/>$/, '></row>');
+  var target = perfColNum(col), cre = /<c r="([A-Z]+)\d+"/g, cm, at = -1;
+  while ((cm = cre.exec(rowXml))) { if (perfColNum(cm[1]) > target) { at = cm.index; break; } }
+  if (at === -1) at = rowXml.lastIndexOf('</row>');
+  return rowXml.slice(0, at) + cell + rowXml.slice(at);
+}
+function perfParseRef(ref) {
+  var m = ref.match(/^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/);
+  return { c1: m[1], r1: +m[2], c2: m[3] || m[1], r2: +(m[4] || m[2]) };
+}
+function perfSerial(ds) {
+  var p = String(ds).split('-');
+  return Math.round((Date.UTC(+p[0], +p[1] - 1, +p[2]) - Date.UTC(1899, 11, 30)) / 86400000);
+}
+
+function perfSheetA(tpl, lists, title) {
+  var i0 = tpl.indexOf('<sheetData>') + '<sheetData>'.length, i1 = tpl.indexOf('</sheetData>');
+  var head = tpl.slice(0, i0), tail = tpl.slice(i1);
+  var rows = perfRowsOf(tpl);
+  var nums = Object.keys(rows).map(Number).sort(function(a, b) { return a - b; });
+  var tm = (tail.match(/<mergeCell ref="[^"]+"\/>/g) || []).map(function(x) { return x.slice(16, -3); });
+  var merges = tm.filter(function(ref) { return perfParseRef(ref).r2 <= 11; });
+  var out = [];
+  nums.forEach(function(r) { if (r <= 11) out.push(r === 7 ? perfSetCell(rows[7], 'I', 7, { s: title }) : rows[r]); });
+
+  var SEC_START = [12, 20, 28, 36];
+  var newR = 12;
+  lists.forEach(function(list, si) {
+    var n = Math.max(4, list.length);
+    // 超過 4 項：重複第 2 格的格式（第 1 格有區塊上框線、第 4 格有區塊下框線）
+    var slots = [0].concat(new Array(n - 3).fill(1), [2, 3]);
+    var secStart = newR;
+    slots.forEach(function(k, j) {
+      var srcTop = SEC_START[si] + 2 * k;
+      tm.forEach(function(ref) {
+        var p = perfParseRef(ref);
+        if (p.c1 !== 'I' && p.r1 >= srcTop && p.r2 <= srcTop + 1) {
+          var d = newR - srcTop;
+          merges.push(p.c1 + (p.r1 + d) + ':' + p.c2 + (p.r2 + d));
+        }
+      });
+      var it = list[j];
+      for (var t = 0; t < 2; t++) {
+        var x = perfRenumRow(rows[srcTop + t], newR);
+        if (it && t === 0) {
+          x = perfSetCell(x, 'J', newR, { s: (j + 1) + '.' + it.name });
+          x = perfSetCell(x, 'K', newR, { n: it.kS });
+          x = perfSetCell(x, 'M', newR, { n: it.kC });
+          x = perfSetCell(x, 'N', newR, { n: it.nS });
+          x = perfSetCell(x, 'P', newR, { n: it.nC });
+          if (it.diff) x = perfSetCell(x, 'Q', newR, { s: it.diff });
+        } else if (it && t === 1) {
+          x = perfSetCell(x, 'J', newR, { s: it.period });
+        }
+        out.push(x);
+        newR++;
+      }
+    });
+    merges.push('I' + secStart + ':I' + (newR - 1));
+  });
+  var delta = newR - 44;
+  nums.forEach(function(r) { if (r >= 44) out.push(perfRenumRow(rows[r], r + delta)); });
+  head = head.replace(/<dimension ref="[^"]*"\/>/, '<dimension ref="A1:Z' + (68 + delta) + '"/>');
+  tail = tail.replace(/<mergeCells[^>]*>[\s\S]*?<\/mergeCells>/, '<mergeCells count="' + merges.length + '">' +
+    merges.map(function(m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>');
+  return { xml: head + out.join('') + tail, lastRow: 43 + delta };
+}
+function perfSheetB(tpl, list, title) {
+  var i0 = tpl.indexOf('<sheetData>') + '<sheetData>'.length, i1 = tpl.indexOf('</sheetData>');
+  var head = tpl.slice(0, i0), tail = tpl.slice(i1);
+  var rows = perfRowsOf(tpl);
+  var out = [perfSetCell(rows[2], 'A', 2, { s: title }), rows[4]];
+  var n = Math.max(10, list.length);
+  for (var i = 0; i < n; i++) {
+    var r = 5 + i, x = perfRenumRow(rows[i < 10 ? 5 + i : 14], r);
+    x = perfSetCell(x, 'A', r, { n: i + 1 });
+    var it = list[i];
+    if (it) {
+      x = perfSetCell(x, 'B', r, { s: it.name });
+      x = perfSetCell(x, 'C', r, { n: perfSerial(it.bs), style: 16 });   // m"月"d"日"
+      x = perfSetCell(x, 'D', r, { n: perfSerial(it.be), style: 16 });
+      x = perfSetCell(x, 'E', r, { s: it.unit });
+      x = perfSetCell(x, 'F', r, { n: it.kS });
+      x = perfSetCell(x, 'G', r, { n: it.nS });
+      if (it.bNote) x = perfSetCell(x, 'H', r, { s: it.bNote });
+    }
+    out.push(x);
+  }
+  var delta = n - 10;
+  if (rows[16]) out.push(perfRenumRow(rows[16], 16 + delta));
+  head = head.replace(/<dimension ref="[^"]*"\/>/, '<dimension ref="A2:L' + (16 + delta) + '"/>');
+  return { xml: head + out.join('') + tail, lastRow: 14 + delta };
+}
+
+var PERF_CRC = null;
+function perfCrc32(u8) {
+  if (!PERF_CRC) {
+    PERF_CRC = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); PERF_CRC[n] = c >>> 0; }
+  }
+  var crc = 0xFFFFFFFF;
+  for (var i = 0; i < u8.length; i++) crc = PERF_CRC[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+// 不壓縮（STORE）的 zip，Excel 可正常開啟
+function perfZip(entries) {
+  var enc = new TextEncoder(), now = new Date();
+  var dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  var dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  var parts = [], central = [], offset = 0, cdSize = 0;
+  entries.forEach(function(e) {
+    var nm = enc.encode(e.name), data = e.data, crc = perfCrc32(data);
+    var lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), nm, data);
+    var ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nm.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), nm);
+    cdSize += 46 + nm.length;
+    offset += 30 + nm.length + data.length;
+  });
+  var end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]),
+                  { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function perfPackage(T, pkg, overrides) {
+  var enc = new TextEncoder();
+  var names = Object.keys(pkg).sort(function(a, b) {
+    return (a === '[Content_Types].xml' ? -1 : b === '[Content_Types].xml' ? 1 : 0) || (a < b ? -1 : a > b ? 1 : 0);
+  });
+  return perfZip(names.map(function(p) {
+    var f = pkg[p], data;
+    if (overrides[p] !== undefined) data = enc.encode(overrides[p]);
+    else if (f.t !== undefined) data = enc.encode(f.t);
+    else if (f.b !== undefined) data = perfB64(f.b);
+    else data = perfB64(T[f.ref]);
+    return { name: p, data: data };
+  }));
+}
+function perfBuildA(T, lists, R) {
+  var title = '電力修護處「維修人力支援運用」方案績效表 (' + R.roc + '-' + R.m + '月)';
+  var sh = perfSheetA(T.A['xl/worksheets/sheet1.xml'].t, lists, title);
+  var wb = T.A['xl/workbook.xml'].t.replace(/(\$H\$7:\$U\$)\d+/, '$1' + sh.lastRow);
+  return perfPackage(T, T.A, { 'xl/worksheets/sheet1.xml': sh.xml, 'xl/workbook.xml': wb });
+}
+function perfBuildB(T, list, R) {
+  var title = '各電廠(區營業處)支援 電力修護處維修人力績效表(' + R.roc + '年' + R.m + '月)         ';
+  var sh = perfSheetB(T.B['xl/worksheets/sheet1.xml'].t, list, title);
+  var wb = T.B['xl/workbook.xml'].t.replace(/(\$A\$1:\$H\$)\d+/, '$1' + sh.lastRow);
+  return perfPackage(T, T.B, { 'xl/worksheets/sheet1.xml': sh.xml, 'xl/workbook.xml': wb });
+}
+function perfLists(res) {
+  var A = [[], [], [], []], B = [];
+  res.items.forEach(function(it) {
+    if (!it.inc) return;
+    if (it.sec === 'B') B.push(it); else A[PERF_A_INDEX[it.sec]].push(it);
+  });
+  return { A: A, B: B };
+}
+function perfDownload(which) {
+  // 正在編輯的欄位先存檔
+  var ae = document.activeElement;
+  if (ae && ae.closest && ae.closest('#perfBody') && ae.blur) ae.blur();
+  var res = perfLast || perfCollect(perfCur, perfLoad());
+  var noName = res.items.filter(function(it) { return it.inc && !String(it.name).trim(); });
+  if (noName.length) { alert('有 ' + noName.length + ' 項沒有名稱，請先填寫'); return; }
+  var lists = perfLists(res), R = res.R;
+  perfLoadTemplates().then(function(T) {
+    var files = [];
+    if (which.indexOf('A') !== -1) files.push({ name: R.code + '_人力績效表_表A.xlsx', blob: perfBuildA(T, lists.A, R) });
+    if (which.indexOf('B') !== -1) files.push({ name: R.code + '_人力績效表_表B.xlsx', blob: perfBuildB(T, lists.B, R) });
+    files.forEach(function(f, i) { setTimeout(function() { perfSaveBlob(f.name, f.blob); }, i * 600); });
+  }).catch(function(e) { alert('產生 Excel 失敗：' + e.message); });
+}
+
+(function() {
+  var body = document.getElementById('perfBody');
+  if (body) {
+    body.addEventListener('change', perfOnChange);
+    body.addEventListener('click', perfOnClick);
+  }
+  document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && perfIsOpen()) closePerfReport(); });
+  // 派工資料更新時（同步他人變更），若績效表開著就重算；正在輸入時不打斷
+  var _orig = renderAll;
+  renderAll = function() {
+    _orig.apply(this, arguments);
+    if (perfIsOpen()) {
+      var ae = document.activeElement;
+      if (!(ae && ae.closest && ae.closest('#perfBody'))) perfRender();
+    }
+  };
+})();
 
 
 // ============== TAIWAN NATIONAL HOLIDAYS ==============
@@ -2126,7 +2959,7 @@ renderAll();
 
   // 隱藏派工列表中的刪除按鈕和清除全部
   var style = document.createElement('style');
-  style.textContent = 'body.hr-role-guest .del-x { display: none !important; } body.hr-role-guest .btn-danger { display: none !important; } body.hr-role-guest .edit-pen, body.hr-role-guest .add-person-btn { display: none !important; }';
+  style.textContent = 'body.hr-role-guest .del-x { display: none !important; } body.hr-role-guest .btn-danger { display: none !important; } body.hr-role-guest .edit-pen, body.hr-role-guest .add-person-btn { display: none !important; } body.hr-role-guest .perf-btn { display: none !important; }';
   document.head.appendChild(style);
 })();
 
@@ -2186,6 +3019,7 @@ renderAll();
       '#' + NAV_ID + ' button:hover{background:rgba(255,255,255,0.35);}' +
       '#' + NAV_ID + ' button.on{background:rgba(255,255,255,0.45);border-color:rgba(255,255,255,0.7);font-weight:bold;}' +
       '#' + NAV_ID + ' button.rpt{background:#f39c12;border-color:rgba(255,255,255,0.6);font-weight:bold;}' +
+      '#' + NAV_ID + ' button.perf{background:#16a085;border-color:rgba(255,255,255,0.6);font-weight:bold;}' +
       '#' + NAV_ID + ' .lbl{color:#fff;font-size:15px;font-weight:bold;min-width:160px;text-align:center;}' +
       '#' + NAV_ID + ' .sep{width:1px;height:18px;background:rgba(255,255,255,0.35);margin:0 4px;}';
     pdoc.head.appendChild(st);
@@ -2216,6 +3050,7 @@ renderAll();
     sep();
     mk('print', '🖨 列印', function() { window.focus(); window.print(); });
     mk('rpt', '📄 週報', function() { generateWeeklyReport(); }, 'rpt');
+    if (!isGuestUser()) mk('perf', '📊 績效表', function() { openPerfReport(); }, 'perf');
 
     // 放在標題文字右側：標題元素改成橫向排列
     title.style.display = 'flex';
@@ -2350,5 +3185,7 @@ function extractScheduleFromLocalData() {
 
 
 </script>
+<!-- 表A／表B 空白範本（由 11510 表A、表B 清除資料後壓縮；產生 Excel 時使用，請勿修改） -->
+<script type="application/octet-stream" id="perfTplData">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</script>
 </body>
 </html>
